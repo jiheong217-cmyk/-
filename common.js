@@ -89,7 +89,9 @@ export function setupChrome(subtitle) {
   if (DEMO) {
     const d = document.createElement('div');
     d.className = 'demo';
-    d.textContent = '데모 모드예요. Firebase를 설정하기 전이라 내용이 이 브라우저에만 저장돼요.';
+    d.innerHTML = subtitle
+      ? '<b>연습용(데모) 모드</b> · 이 브라우저에서 한 응답만 보여요. 다른 사람의 응답을 모으려면 Firebase 연결이 필요해요.'
+      : '<b>아직 연습용(데모) 사이트예요.</b> 여기서 한 응답은 이 기기에만 남고 선거관리위원회에 전달되지 않아요.';
     bar.after(d);
   }
   initLightbox();
