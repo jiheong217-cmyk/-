@@ -37,7 +37,7 @@ const app = $('#app');
 app.innerHTML = loadingHtml;
 app.dataset.ready = '1'; // 스크립트가 제대로 실행됐다는 표시 (안 되면 8초 뒤 도움말이 떠요)
 
-let api, cands = {}, settings = {}, pub = null, screen = '';
+let api, cands = {}, settings = {}, screen = '';
 const showFail = e => {
   app.innerHTML = '<div class="card" style="margin-top:24px"><h2>연결하지 못했어요</h2><p class="sub">인터넷 연결을 확인하고 새로고침해 주세요.</p></div>';
   app.dataset.ready = '1';
@@ -46,7 +46,7 @@ const showFail = e => {
 
 async function start() {
   let voted = false, failed = false;
-  try { [settings, voted, cands, pub] = await Promise.all([api.getSettings(), api.hasVoted(), api.getCandidates(), api.getPublic()]); }
+  try { [settings, voted, cands] = await Promise.all([api.getSettings(), api.hasVoted(), api.getCandidates()]); }
   catch { failed = true; }
   if (voted) return renderDone(true);
   renderIntro(failed);
@@ -76,31 +76,6 @@ function statusHtml(failed) {
   return '<div class="notice">지금은 응답을 받지 않고 있어요. 조사가 시작되면 다시 들어와 주세요.</div>';
 }
 
-// 선거관리위원회가 공개한 전체 결과 (학년·성별 결과는 공개하지 않아요)
-function resultsHtml() {
-  if (!pub) return '';
-  return `<h2 class="sec-title">여론조사 결과 발표</h2>
-    <p class="tiny" style="margin:-6px 4px 12px">${fmtDate(pub.at)} 기준 · 전체 ${pub.n}명 응답</p>
-    ${RACES.map(r => {
-      const c = pub[r.id] || {}, a = c[1] || 0, b = c[2] || 0, n = a + b;
-      const lead = !n || a === b ? null : (a > b ? '1' : '2');
-      return `<section class="card">
-        <div class="res-head"><h2>${esc(r.title)}</h2><span>${n}명 응답</span></div>
-        ${NUMS.map(k => {
-          const cnt = k === '1' ? a : b, p = n ? Math.round(cnt / n * 1000) / 10 : 0, name = candName(cands, r.id, k);
-          return `<div class="cand-row k${k}">
-            ${posterSlot(r.id, k, `${r.title} 기호 ${k}번 ${name}`, 'thumb', `<span class="num">${k}</span>`)}
-            <div class="info">
-              <div class="line"><span class="nm">${k}. ${esc(name)}${lead === k ? '<span class="lead">1위</span>' : ''}</span><span class="pct">${p}%</span></div>
-              <div class="bar"><i style="width:${p}%"></i></div>
-              <div class="cnt">${cnt}명</div>
-            </div></div>`;
-        }).join('')}
-      </section>`;
-    }).join('')}
-    <p class="tiny center">실제 투표와 관계없는 참고용 여론조사 결과예요.</p>`;
-}
-
 /* ---------- 작은 그림들 ---------- */
 const ICON = {
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
@@ -123,7 +98,7 @@ function stepsHtml(i, label) {
 
 /* 1. 첫 화면 */
 async function renderIntro(failed = false, refetch = false) {
-  if (refetch) { try { [settings, pub] = await Promise.all([api.getSettings(), api.getPublic()]); } catch {} }
+  if (refetch) { try { settings = await api.getSettings(); } catch {} }
   screen = 'intro';
   window.scrollTo(0, 0);
   app.innerHTML = `
@@ -134,7 +109,6 @@ async function renderIntro(failed = false, refetch = false) {
       <p class="sub">학년과 성별을 고른 뒤, 부문마다 지지하는 후보를 한 명씩 골라 주세요.</p>
     </section>
     <section class="card stack lift">${statusHtml(failed)}</section>
-    ${resultsHtml()}
     <h2 class="sec-title">후보 소개</h2>
     ${RACES.map(r => `
       <div class="race-gallery">
@@ -287,8 +261,7 @@ function renderDone(already) {
       <h1>${already ? '이미 응답했어요' : '응답해 줘서 고마워요!'}</h1>
       <p class="sub">${already ? '이 기기에서는 이미 응답이 제출됐어요.' : '이제 이 창을 닫아도 돼요.'}<br>실제 선거일에도 꼭 투표해 주세요.</p>
       <p class="tiny" style="margin-top:20px">${esc(C.SITE_NAME)}</p>
-    </section>
-    ${resultsHtml()}`;
+    </section>`;
 }
 
 createApi().then(a => {

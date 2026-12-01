@@ -116,15 +116,9 @@ export function fmtLeft(ms) {
   return d ? `${d}일 ${h}시간` : h ? `${h}시간 ${mm}분` : `${mm}분`;
 }
 
-/* ---------------- 공개 결과 ----------------
-   관리자가 "결과 공개"를 누르면 전체 집계만 public/results 에 따로 저장해요.
-   학생은 개별 응답(votes)을 읽을 수 없고 이 집계만 봐요. */
-export function summarize(votes, now = Date.now()) {
-  const out = { n: votes.length, at: now };
-  RACES.forEach(r => { out[r.id] = { 1: 0, 2: 0 }; votes.forEach(v => { if (v[r.id] in out[r.id]) out[r.id][v[r.id]]++; }); });
-  return out;
-}
-export const sameSummary = (a, b) => !!a && !!b && a.n === b.n && RACES.every(r => a[r.id]?.[1] === b[r.id]?.[1] && a[r.id]?.[2] === b[r.id]?.[2]);
+/* ---------------- 결과 열기 ----------------
+   결과는 학생 사이트에 공개하지 않아요. 관리자 화면에서도 "결과 열기"를 누르기 전까지 가려요.
+   열림 표시(admin/reveal)는 관리자만 읽을 수 있는 곳에 저장해요. */
 
 /* ---------------- 저장소 (Firebase / 데모) ----------------
    학생은 화면에 보이지 않는 "익명 로그인"으로 브라우저마다 고유 번호(uid)를 받고,
@@ -152,7 +146,6 @@ async function makeFirebase() {
   return {
     now: () => Date.now() + offset,
     async getSettings() { return (await val('settings')) || {}; },
-    async getPublic() { return await val('public/results'); },
     async hasVoted() { return (await D.get(r('votes/' + await voterId()))).exists(); },
     async submit(b) { return D.set(r('votes/' + await voterId()), { ...b, ts: D.serverTimestamp() }); },
     async getCandidates() { return (await val('candidates')) || {}; },
@@ -161,13 +154,13 @@ async function makeFirebase() {
     login: (email, pw) => A.signInWithEmailAndPassword(auth, email, pw),
     logout: () => A.signOut(auth),
     watch(cb, onErr) {
-      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', pub: 'public/results' };
+      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', reveal: 'admin/reveal' };
       const keys = Object.keys(paths), st = {};
       let ready = 0;
       const offs = keys.map(k => {
         let first = true;
         return D.onValue(r(paths[k]), s => {
-          st[k] = k === 'pub' ? s.val() : (s.val() || {});
+          st[k] = k === 'reveal' ? s.val() : (s.val() || {});
           if (first) { first = false; ready++; }
           if (ready === keys.length) cb({ ...st });
         }, onErr);
@@ -176,7 +169,7 @@ async function makeFirebase() {
     },
     setOpen: v => D.set(r('settings/open'), v),
     setSchedule: (start, end) => D.update(r('settings'), { start: start || null, end: end || null }),
-    setPublic: summary => D.set(r('public/results'), summary || null),
+    setReveal: on => D.set(r('admin/reveal'), on ? { at: D.serverTimestamp() } : null),
     clearVotes: () => D.set(r('votes'), null),
     saveCandidate: (race, n, data) => D.set(r(`candidates/${race}/${n}`), data),
     setPoster: (id, dataUrl) => D.set(r('posters/' + id), dataUrl),
@@ -185,7 +178,7 @@ async function makeFirebase() {
 
 function makeDemo() {
   const KEY = 'cheoram-poll-demo';
-  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, pub: null };
+  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, reveal: null };
   const listeners = new Set();
   const load = () => {
     try {
@@ -193,6 +186,7 @@ function makeDemo() {
       if (s) {
         mem = { ...mem, ...JSON.parse(s) };
         if ('open' in mem) { mem.settings = { ...mem.settings, open: mem.open }; delete mem.open; } // 예전 데모 데이터
+        if ('pub' in mem) { if (mem.pub && !mem.reveal) mem.reveal = { at: mem.pub.at }; delete mem.pub; }
       }
     } catch {}
     return mem;
@@ -211,7 +205,6 @@ function makeDemo() {
   return {
     now: () => Date.now(),
     async getSettings() { return { ...load().settings }; },
-    async getPublic() { return load().pub; },
     async hasVoted() { return !!load().votes[id]; },
     async submit(b) {
       const d = load();
@@ -228,7 +221,7 @@ function makeDemo() {
     },
     async logout() { user = null; try { sessionStorage.removeItem(KEY + '-user'); } catch {} authCb?.(null); },
     watch(cb) {
-      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, pub: d.pub }); };
+      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, reveal: d.reveal }); };
       listeners.add(f); f();
       return () => listeners.delete(f);
     },
@@ -239,7 +232,7 @@ function makeDemo() {
       if (end) s.end = end; else delete s.end;
       save();
     },
-    async setPublic(summary) { load().pub = summary || null; save(); },
+    async setReveal(on) { load().reveal = on ? { at: Date.now() } : null; save(); },
     async clearVotes() { load().votes = {}; save(); },
     async saveCandidate(race, n, data) { const d = load(); (d.candidates[race] = d.candidates[race] || {})[n] = data; save(); },
     async setPoster(pid, url) {

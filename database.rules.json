@@ -20,17 +20,13 @@
       "$other": { ".validate": false }
     },
 
-    "public": {
-      ".read": true,
-      "results": {
+    "admin": {
+      ".read": "auth != null && auth.token.email == 'admin@example.com'",
+      "reveal": {
         ".write": "auth != null && auth.token.email == 'admin@example.com'",
-        ".validate": "newData.hasChildren(['n', 'at', 'p', 'v', 'v2'])",
-        "n":  { ".validate": "newData.isNumber()" },
-        "at": { ".validate": "newData.isNumber()" },
-        "$race": {
-          ".validate": "$race.matches(/^(p|v|v2)$/) && newData.hasChildren(['1', '2'])",
-          "$k": { ".validate": "$k.matches(/^[12]$/) && newData.isNumber()" }
-        }
+        ".validate": "newData.hasChildren(['at'])",
+        "at": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
       },
       "$other": { ".validate": false }
     },
