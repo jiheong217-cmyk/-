@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201m"></script>
-<script src="vendor/qrcode.js?v=20261201m"></script>
+<script src="config.js?v=20261201n"></script>
+<script src="vendor/qrcode.js?v=20261201n"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201m">
+<link rel="stylesheet" href="style.css?v=20261201n">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201m'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201n'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -212,28 +212,87 @@ function cautionItems(votes, settings) {
   ];
 }
 /* ---------------- 발표 모드 (학생 앞 프로젝터용) ----------------
-   전체 결과만 보여 줘요 (학년·성별 결과는 없음). → / 스페이스 / 클릭: 다음, ←: 이전, F: 전체 화면, Esc: 닫기 */
-function openPresentation(st, now) {
-  const votes = Object.values(st.votes), n = votes.length, N = C.TOTAL_STUDENTS;
+   전체 결과만 보여 줘요 (학년·성별별 선택 결과는 없음).
+   → / 스페이스 / 클릭: 다음, ←: 이전, F: 전체 화면, M: 소리 켜고 끄기, Esc: 닫기
+   practice: true 면 진짜 결과 대신 가짜 데이터로 연습해요. */
+
+// 효과음: 파일 없이 브라우저에서 바로 만들어요 (Web Audio)
+const Sfx = (() => {
+  let ac = null, on = true;
+  const ctx = () => { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); } if (ac.state === 'suspended') ac.resume(); return ac; };
+  const tone = (f, t, d, type = 'sine', g = 0.14) => {
+    const a = ctx(); if (!a || !on) return;
+    const o = a.createOscillator(), v = a.createGain(), s = a.currentTime + t;
+    o.type = type; o.frequency.setValueAtTime(f, s);
+    v.gain.setValueAtTime(0.0001, s); v.gain.exponentialRampToValueAtTime(g, s + 0.015); v.gain.exponentialRampToValueAtTime(0.0001, s + d);
+    o.connect(v).connect(a.destination); o.start(s); o.stop(s + d + 0.05);
+  };
+  const noise = (t, d, g, freq, type = 'lowpass') => {
+    const a = ctx(); if (!a || !on) return;
+    const len = Math.max(1, Math.floor(a.sampleRate * d)), buf = a.createBuffer(1, len, a.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), v = a.createGain(), s = a.currentTime + t;
+    src.buffer = buf; f.type = type; f.frequency.value = freq;
+    v.gain.setValueAtTime(g, s); v.gain.exponentialRampToValueAtTime(0.0001, s + d);
+    src.connect(f).connect(v).connect(a.destination); src.start(s); src.stop(s + d + 0.02);
+  };
+  return {
+    get on() { return on; }, set on(v) { on = v; },
+    unlock() { ctx(); },
+    drumroll(sec) { for (let t = 0; t < sec; t += 0.045) noise(t, 0.05, 0.05 + 0.25 * (t / sec), 700); },
+    beep(i) { tone([523, 587, 659][i] || 660, 0, 0.18, 'square', 0.06); },
+    tada() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.07, 0.9, 'triangle', 0.12)); noise(0.05, 1.2, 0.12, 5000, 'highpass'); },
+    close() { tone(440, 0, 0.25, 'sawtooth', 0.06); tone(466, 0.25, 0.25, 'sawtooth', 0.06); tone(440, 0.5, 0.25, 'sawtooth', 0.06); tone(466, 0.75, 0.45, 'sawtooth', 0.06); },
+    whoosh() { noise(0, 0.35, 0.08, 1200, 'bandpass'); },
+    pop() { tone(880, 0, 0.12, 'sine', 0.1); },
+  };
+})();
+
+function practiceVotes() {
+  // 연습용 가짜 응답 24개: 회장은 우세(16:8), 부회장은 접전(13:11), 2학년 부회장은 동률(12:12)
+  let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const d = new Date(); d.setHours(9, 0, 0, 0);
+  const out = {};
+  for (let i = 0; i < 24; i++) out['x' + i] = {
+    g: String(1 + (i % 3)), s: rnd() < 0.5 ? 'm' : 'f',
+    p: i < 16 ? '1' : '2', v: i < 13 ? '1' : '2', v2: i % 2 ? '1' : '2',
+    ts: d.getTime() + Math.floor(rnd() * 6 * 3600e3),
+  };
+  return out;
+}
+
+function openPresentation(st, now, opts = {}) {
+  const practice = !!opts.practice;
+  const votes = Object.values(practice ? practiceVotes() : st.votes), n = votes.length, N = C.TOTAL_STUDENTS;
   const moe = marginOfError(n, N);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const slides = [{ kind: 'intro' }];
+  const slides = [{ kind: 'intro' }, { kind: 'facts' }];
   RACES.forEach((r, i) => slides.push({ kind: 'race', r, i, phase: 0 }, { kind: 'race', r, i, phase: 1 }));
   slides.push({ kind: 'summary' }, { kind: 'end' });
-  let cur = 0;
+  let cur = 0, busy = false, timers = [];
+  const later = (ms, f) => timers.push(setTimeout(f, ms));
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
   const stage = document.createElement('div');
   stage.className = 'pz';
   stage.setAttribute('role', 'dialog'); stage.setAttribute('aria-modal', 'true'); stage.setAttribute('aria-label', '여론조사 결과 발표');
   stage.innerHTML = `
     <div class="pz-top"><span class="pz-brand">${esc(C.SITE_NAME)}</span>
-      <span class="pz-tools"><button type="button" class="pz-btn" data-act="fs" title="전체 화면 (F)">⛶</button><button type="button" class="pz-btn" data-act="close" title="닫기 (Esc)">✕</button></span></div>
+      ${practice ? '<span class="pz-practice">연습 화면 · 가짜 데이터</span>' : ''}
+      <span class="pz-tools">
+        <button type="button" class="pz-btn" data-act="sound" title="소리 (M)">🔊</button>
+        <button type="button" class="pz-btn" data-act="fs" title="전체 화면 (F)">⛶</button>
+        <button type="button" class="pz-btn" data-act="close" title="닫기 (Esc)">✕</button></span></div>
     <div class="pz-body" aria-live="polite"></div>
+    <div class="pz-cd" aria-hidden="true"></div>
     <div class="pz-confetti" aria-hidden="true"></div>
-    <div class="pz-foot"><div class="pz-dots"></div><span class="pz-hint">→ · 스페이스 · 클릭: 다음 &nbsp; ←: 이전 &nbsp; F: 전체 화면 &nbsp; Esc: 닫기</span></div>`;
+    <div class="pz-foot"><div class="pz-dots"></div><span class="pz-hint">→ · 스페이스 · 클릭: 다음 &nbsp; ←: 이전 &nbsp; F: 전체 화면 &nbsp; M: 소리 &nbsp; Esc: 닫기</span></div>`;
   document.body.appendChild(stage);
   document.body.style.overflow = 'hidden';
-  const body = $('.pz-body', stage), dots = $('.pz-dots', stage), conf = $('.pz-confetti', stage);
+  Sfx.unlock();
+  const body = $('.pz-body', stage), dots = $('.pz-dots', stage), conf = $('.pz-confetti', stage), cd = $('.pz-cd', stage);
+  const soundBtn = $('[data-act="sound"]', stage);
+  const setSound = v => { Sfx.on = v; soundBtn.textContent = v ? '🔊' : '🔇'; };
 
   const name = (r, k) => candName(st.candidates, r.id, k);
   const photo = (r, k) => st.posters?.[posterId(r.id, k)]
@@ -244,13 +303,32 @@ function openPresentation(st, now) {
     : pr.state === 'tie' ? `<span class="pz-tag tie">동률</span> 두 후보가 똑같아요`
     : '아직 응답이 없어요';
   // 가운데 50% 선에서 양쪽으로 밀고 들어오는 막대
-  const duel = (pr, animate) => {
-    const p1 = pr.p ? pr.p[1] : 0, p2 = pr.p ? pr.p[2] : 0;
+  const duel = (pr, w1) => {
+    const p1 = pr.p ? pr.p[1] : 0, p2 = pr.p ? pr.p[2] : 0, s1 = w1 === undefined ? p1 : w1, s2 = w1 === undefined ? p2 : 100 - w1;
     const band = moe && pr.p ? `<span class="pz-moe" style="left:${Math.max(0, p1 - moe)}%;width:${Math.min(100, p1 + moe) - Math.max(0, p1 - moe)}%"></span>` : '';
-    return `<div class="pz-bar">
-      <i class="s1" style="width:${animate ? 0 : p1}%" data-w="${p1}"></i><i class="s2" style="width:${animate ? 0 : p2}%" data-w="${p2}"></i>
-      ${band}<span class="pz-mid"></span></div>`;
+    return `<div class="pz-bar"><i class="s1" style="width:${s1}%"></i><i class="s2" style="width:${s2}%"></i>${band}<span class="pz-mid"></span></div>`;
   };
+
+  // 재미있는 숫자: 참여 인원만 써요 (누구를 골랐는지는 쓰지 않아요)
+  function factsHtml() {
+    const gc = GRADES.map(g => votes.filter(v => v.g === g).length), gmax = Math.max(1, ...gc);
+    const sc = GENDERS.map(x => votes.filter(v => v.s === x.id).length);
+    const ts = votes.map(v => v.ts).filter(Boolean).sort((a, b) => a - b);
+    const hours = {}; ts.forEach(t => { const h = new Date(t).getHours(); hours[h] = (hours[h] || 0) + 1; });
+    const busy = Object.entries(hours).sort((a, b) => b[1] - a[1])[0];
+    const hhmm = t => { const d = new Date(t); return `${d.getHours() < 12 ? '오전' : '오후'} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    const hourLabel = h => `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시`;
+    return `<div class="pz-facts">
+      <div class="pz-eyebrow">재미있는 숫자</div><h2 class="pz-h2">이렇게 참여했어요</h2>
+      <div class="pz-fgrid">
+        <div class="pz-fcard"><div class="pz-fk">학년별 참여</div>
+          ${GRADES.map((g, i) => `<div class="pz-frow"><span>${g}학년</span><div class="pz-fbar"><i style="--w:${gc[i] / gmax * 100}%"></i></div><b>${gc[i]}명</b></div>`).join('')}</div>
+        <div class="pz-fcard"><div class="pz-fk">성별 참여</div>
+          <div class="pz-fbig">${GENDERS.map((x, i) => `<div><b>${sc[i]}</b><span>${x.label}</span></div>`).join('')}</div></div>
+        ${busy ? `<div class="pz-fcard"><div class="pz-fk">가장 붐빈 시간</div><div class="pz-fbig"><div><b>${hourLabel(+busy[0])}</b><span>${busy[1]}명이 응답했어요</span></div></div></div>` : ''}
+        ${ts.length ? `<div class="pz-fcard"><div class="pz-fk">첫 응답 · 마지막 응답</div><div class="pz-fbig"><div><b>${hhmm(ts[0])}</b><span>첫 응답</span></div><div><b>${hhmm(ts[ts.length - 1])}</b><span>마지막 응답</span></div></div></div>` : ''}
+      </div></div>`;
+  }
 
   function slideHtml(sl) {
     if (sl.kind === 'intro') return `<div class="pz-intro">
@@ -262,6 +340,7 @@ function openPresentation(st, now) {
         <div><b>${moe === null ? '-' : moe === 0 ? '0' : '±' + r1(moe)}<small>${moe ? '%p' : ''}</small></b><span>오차범위 (95% 신뢰수준)</span></div>
       </div>
       <p class="pz-note">실제 투표와 관계없는 참고용 여론조사예요</p></div>`;
+    if (sl.kind === 'facts') return factsHtml();
     if (sl.kind === 'race') {
       const r = sl.r, pr = predict(votes, r.id), on = sl.phase === 1;
       return `<div class="pz-race">
@@ -269,24 +348,25 @@ function openPresentation(st, now) {
         <h2 class="pz-h2">${esc(r.title)}</h2>
         <div class="pz-duel">${NUMS.map(k => {
           const win = on && pr.lead === k, p = pr.p ? r1(pr.p[k]) : 0;
-          return `<div class="pz-cand k${k}${win ? ' win' : ''}${on && pr.lead && !win ? ' lose' : ''}">
-            <div class="pz-photo">${photo(r, k)}${win ? '<span class="pz-badge">예측 1위</span>' : ''}</div>
+          return `<div class="pz-cand k${k}" data-k="${k}">
+            <div class="pz-photo">${photo(r, k)}<span class="pz-badge">예측 1위</span></div>
             <div class="pz-no">기호 ${k}번</div><div class="pz-name">${esc(name(r, k))}</div>
             <div class="pz-pct">${on ? `<span class="pz-count" data-to="${p}">${reduce ? p : 0}</span><small>%</small>` : '<span class="pz-q">?</span>'}</div>
             ${on ? `<div class="pz-cnt">${pr.c ? pr.c[k] : 0}명</div>` : ''}
           </div>`;
         }).join('<div class="pz-vs">VS</div>')}</div>
-        ${on ? duel(pr, !reduce) + `<div class="pz-verdict">${verdict(pr)}</div>` : '<div class="pz-verdict pz-wait">두근두근… 다음을 누르면 결과가 나와요</div>'}
+        ${on ? duel(pr, reduce ? undefined : 50) + `<div class="pz-verdict">${verdict(pr)}</div>${pr.state === 'close' || pr.state === 'tie' ? '<div class="pz-hot">🔥 초접전! 🔥</div>' : ''}`
+             : '<div class="pz-verdict pz-wait">🙋 누가 앞섰을까요? 손을 들어 예상해 보세요!</div>'}
       </div>`;
     }
     if (sl.kind === 'summary') return `<div class="pz-summary">
       <div class="pz-eyebrow">한눈에 보기</div><h2 class="pz-h2">여론조사 결과 요약</h2>
-      ${RACES.map(r => {
+      ${RACES.map((r, i) => {
         const pr = predict(votes, r.id);
-        return `<div class="pz-srow">
+        return `<div class="pz-srow" style="animation-delay:${0.15 + i * 0.25}s">
           <div class="pz-srace">${esc(r.title)}</div>
           <div class="pz-sname">${esc(name(r, 1))}<b>${pr.p ? r1(pr.p[1]) : 0}%</b></div>
-          ${duel(pr, false)}
+          ${duel(pr)}
           <div class="pz-sname right"><b>${pr.p ? r1(pr.p[2]) : 0}%</b>${esc(name(r, 2))}</div>
           <div class="pz-sv">${pr.state === 'clear' ? '<span class="pz-tag clear">우세</span>' : pr.state === 'close' ? '<span class="pz-tag close">접전</span>' : pr.state === 'tie' ? '<span class="pz-tag tie">동률</span>' : ''}</div>
         </div>`;
@@ -304,37 +384,68 @@ function openPresentation(st, now) {
       <div class="pz-cta">실제 선거에서도 꼭 투표해요! 🗳️</div></div>`;
   }
 
-  function countUp(el) {
-    const to = parseFloat(el.dataset.to), t0 = performance.now(), dur = 1400;
+  function countUp(el, dur) {
+    const to = parseFloat(el.dataset.to), t0 = performance.now();
     const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       el.textContent = (Math.round(to * e * 10) / 10).toString(); if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   }
-  function confetti() {
+  function confetti(big) {
     if (reduce) return;
-    const colors = ['#f4c152', '#6383f0', '#e8783e', '#4cc98b', '#ffffff', '#ff7aa8'];
-    conf.innerHTML = Array.from({ length: 90 }, () => {
-      const x = Math.random() * 100, d = 2.2 + Math.random() * 1.8, delay = Math.random() * .5, rot = Math.random() * 360, w = 6 + Math.random() * 8;
+    const colors = ['#f4c152', '#6f8cff', '#ff8a4c', '#4cc98b', '#ffffff', '#ff7aa8'];
+    conf.innerHTML = Array.from({ length: big ? 140 : 70 }, () => {
+      const x = Math.random() * 100, d = 2.2 + Math.random() * 2, delay = Math.random() * .6, rot = Math.random() * 360, w = 6 + Math.random() * 9;
       return `<i style="left:${x}%;width:${w}px;height:${w * .45}px;background:${colors[Math.floor(Math.random() * colors.length)]};animation-duration:${d}s;animation-delay:${delay}s;transform:rotate(${rot}deg)"></i>`;
     }).join('');
-    setTimeout(() => { conf.innerHTML = ''; }, 4500);
+    later(5000, () => { conf.innerHTML = ''; });
+  }
+  // 결과 공개: 줄다리기처럼 몇 번 밀고 당긴 뒤 진짜 결과로
+  function reveal(sl) {
+    const pr = predict(votes, sl.r.id);
+    const b1 = $('.pz-bar i.s1', body), b2 = $('.pz-bar i.s2', body);
+    const setW = (w, ms) => { b1.style.transitionDuration = b2.style.transitionDuration = ms + 'ms'; b1.style.width = w + '%'; b2.style.width = (100 - w) + '%'; };
+    if (reduce) { stage.classList.add('pz-shown'); return; }
+    const final = pr.p ? pr.p[1] : 50;
+    [[0, 58], [380, 43], [760, 55], [1100, 47]].forEach(([t, w]) => later(t, () => { setW(w, 340); Sfx.whoosh(); }));
+    later(1450, () => {
+      setW(final, 900);
+      body.querySelectorAll('.pz-count').forEach(el => countUp(el, 900));
+    });
+    later(2350, () => {
+      stage.classList.add('pz-shown');
+      if (pr.lead) body.querySelector(`.pz-cand[data-k="${pr.lead}"]`)?.classList.add('win');
+      if (pr.lead) body.querySelector(`.pz-cand[data-k="${pr.lead === '1' ? '2' : '1'}"]`)?.classList.add('lose');
+      if (pr.state === 'clear') { Sfx.tada(); confetti(true); }
+      else if (pr.state === 'close' || pr.state === 'tie') { Sfx.close(); confetti(false); }
+    });
   }
   function show(i) {
+    clearTimers();
     cur = Math.max(0, Math.min(slides.length - 1, i));
     const sl = slides[cur];
-    conf.innerHTML = '';
+    conf.innerHTML = ''; stage.classList.remove('pz-shown', 'pz-tense');
     body.innerHTML = `<div class="pz-slide">${slideHtml(sl)}</div>`;
     dots.innerHTML = slides.map((_, k) => `<i class="${k === cur ? 'on' : k < cur ? 'past' : ''}"></i>`).join('');
-    if (sl.kind === 'race' && sl.phase === 1) {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        body.querySelectorAll('.pz-bar i[data-w]').forEach(b => { b.style.width = b.dataset.w + '%'; });
-        if (!reduce) body.querySelectorAll('.pz-count').forEach(countUp);
-      }));
-      if (predict(votes, sl.r.id).state === 'clear') setTimeout(confetti, 900);
-    }
+    if (sl.kind === 'race' && sl.phase === 1) reveal(sl);
+    else if (sl.kind === 'race' && reduce === false) Sfx.pop();
   }
-  const next = () => show(cur + 1), prev = () => show(cur - 1);
+  // 3·2·1 카운트다운 + 북소리
+  function countdown(done) {
+    busy = true;
+    stage.classList.add('pz-tense');
+    Sfx.drumroll(2.4);
+    [3, 2, 1].forEach((k, j) => later(j * 800, () => { cd.innerHTML = `<span class="pz-cdn">${k}</span>`; Sfx.beep(j); }));
+    later(2400, () => { cd.innerHTML = ''; busy = false; done(); });
+  }
+  const go = i => {
+    if (busy) return;
+    const t = Math.max(0, Math.min(slides.length - 1, i)), to = slides[t];
+    if (t === cur + 1 && to.kind === 'race' && to.phase === 1 && !reduce) countdown(() => show(t));
+    else show(t);
+  };
+  const next = () => go(cur + 1), prev = () => go(cur - 1);
   const close = () => {
+    clearTimers();
     document.removeEventListener('keydown', onKey);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     document.body.style.overflow = '';
@@ -345,16 +456,20 @@ function openPresentation(st, now) {
     else (stage.requestFullscreen ? stage.requestFullscreen() : Promise.reject()).catch(() => {});
   };
   function onKey(e) {
+    Sfx.unlock();
     if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
     else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
     else if (e.key === 'f' || e.key === 'F') fs();
+    else if (e.key === 'm' || e.key === 'M') setSound(!Sfx.on);
     else if (e.key === 'Escape' && !document.fullscreenElement) close();
   }
   document.addEventListener('keydown', onKey);
   stage.addEventListener('click', e => {
+    Sfx.unlock();
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'close') return close();
     if (act === 'fs') return fs();
+    if (act === 'sound') return setSound(!Sfx.on);
     if (e.clientX < innerWidth * 0.25) prev(); else next(); // 왼쪽 1/4 를 누르면 이전
   });
   show(0);
@@ -626,7 +741,7 @@ function renderDashboard(email) {
     <section class="card">
       <div class="pub-row">
         <div><span id="pState" class="pill off">가려짐</span><p class="tiny" id="pInfo" style="margin:4px 0 0"></p></div>
-        <div class="row-btns"><button class="btn sm" id="pOn">결과 열기</button><button class="btn sm present-btn" id="present" type="button">▶ 발표 모드</button><button class="btn ghost sm" id="pOff">다시 가리기</button></div>
+        <div class="row-btns"><button class="btn sm" id="pOn">결과 열기</button><button class="btn sm present-btn" id="present" type="button">▶ 발표 모드</button><button class="btn ghost sm" id="practice" type="button" title="가짜 데이터로 발표 연습">🎬 연습</button><button class="btn ghost sm" id="pOff">다시 가리기</button></div>
       </div>
       <p class="tiny" style="margin:12px 0 0"><b>결과는 실제 투표가 끝난 뒤에 열어 주세요.</b> 학생들에게 약속한 대로 관리자와 선거관리위원회도 투표 전에는 결과를 확인하지 않아요. 그 전까지는 득표 결과가 가려지고, 응답 인원만 위에서 볼 수 있어요.
         <b>결과를 열면 여론조사가 끝나요.</b> 더 이상 응답을 받지 않고, 학생 화면에는 '여론조사가 끝났어요'가 보여요. 다시 가리면 결과 보고서·CSV도 잠겨요.</p>
@@ -737,6 +852,7 @@ function renderDashboard(email) {
   $('#csv').onclick = () => state?.reveal && downloadCsv(state);
   $('#exportCands').onclick = () => state && exportCandidates(state);
   $('#present').onclick = () => state?.reveal && openPresentation(state, api.now());
+  $('#practice').onclick = () => state && openPresentation(state, api.now(), { practice: true });
 
   // 조사 기간
   const sMsg = (t, bad) => { $('#sMsg').textContent = t; $('#sMsg').classList.toggle('bad', !!bad); };
