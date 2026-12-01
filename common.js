@@ -177,6 +177,10 @@ async function makeFirebase() {
   const fb = initializeApp(C.firebaseConfig);
   const db = D.getDatabase(fb);
   const auth = A.getAuth(fb);
+  if (C.EMULATOR) { // 테스트용: 내 컴퓨터의 Firebase 에뮬레이터에 연결 (실제 사이트에서는 쓰지 않아요)
+    D.connectDatabaseEmulator(db, '127.0.0.1', C.EMULATOR.db);
+    A.connectAuthEmulator(auth, `http://127.0.0.1:${C.EMULATOR.auth}`, { disableWarnings: true });
+  }
   const r = p => D.ref(db, p);
   const val = async p => (await D.get(r(p))).val();
   // 기기 시계가 틀려도 서버 시각으로 기간을 판단해요.

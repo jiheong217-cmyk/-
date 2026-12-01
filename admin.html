@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201d"></script>
-<script src="vendor/qrcode.js?v=20261201d"></script>
+<script src="config.js?v=20261201e"></script>
+<script src="vendor/qrcode.js?v=20261201e"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201d">
+<link rel="stylesheet" href="style.css?v=20261201e">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel } from './common.js?v=20261201d'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel } from './common.js?v=20261201e'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -55,15 +55,19 @@ function startAuth() {
   api.onAuth(email => {
     stopWatch?.(); stopWatch = null;
     if (!email) return renderLogin();
-    if (!DEMO && email.toLowerCase() !== String(C.ADMIN_EMAIL).toLowerCase()) {
-      app.innerHTML = `<div class="card stack" style="margin-top:24px;max-width:440px"><h2>관리자 계정이 아니에요</h2>
-        <p class="sub">${esc(email)} 계정으로는 관리자 사이트를 쓸 수 없어요.</p>
-        <button class="btn ghost" id="out">로그아웃</button></div>`;
-      $('#out').onclick = () => api.logout();
-      return;
-    }
+    if (!DEMO && C.ADMIN_EMAIL && email.toLowerCase() !== String(C.ADMIN_EMAIL).toLowerCase()) return renderNotAdmin(email);
     renderDashboard(email);
   });
+}
+
+// 관리자 이메일이 아닌 계정: 데이터베이스 규칙이 읽기를 막으면 이 화면을 보여 줘요.
+function renderNotAdmin(email) {
+  stopWatch?.(); stopWatch = null;
+  app.innerHTML = `<div class="card stack" style="margin-top:24px;max-width:440px"><h2>관리자 계정이 아니에요</h2>
+    <p class="sub">${esc(email)} 계정으로는 관리자 사이트를 쓸 수 없어요. 관리자 이메일로 다시 로그인해 주세요.</p>
+    <p class="tiny" style="margin:0">관리자인데도 이 화면이 나오면, Firebase 규칙에 들어간 이메일과 로그인한 이메일이 같은지 확인해 주세요.</p>
+    <button class="btn ghost" id="out">로그아웃</button></div>`;
+  $('#out').onclick = () => api.logout();
 }
 
 /* ---------------- 로그인 ---------------- */
@@ -486,6 +490,7 @@ function renderDashboard(email) {
       </div>
       <button class="btn sm" id="exportCands" type="button">후보 정보 파일로 내보내기</button>
     </section>
+    <div id="demoImport"></div>
     <div class="editors" id="editors"></div>
 
     <h2 class="sec-title">조사 기간</h2>
@@ -634,7 +639,8 @@ function renderDashboard(email) {
   }
 
   stopWatch = api.watch(st => { state = st; paint(st); }, e => {
-    $('#dErr').textContent = '데이터를 읽지 못했어요. database.rules.json 의 관리자 이메일을 확인해 주세요. (' + (e?.code || e) + ')';
+    if (/permission/i.test(String(e?.code || e?.message || e))) return renderNotAdmin(email);
+    $('#dErr').textContent = '데이터를 읽지 못했어요. 인터넷 연결과 Firebase 규칙을 확인해 주세요. (' + (e?.code || e) + ')';
   });
 
   function paintStatus(st) {
@@ -653,7 +659,7 @@ function renderDashboard(email) {
 
   function paint(st) {
     setPosterCache(st.posters);
-    if (!built) { buildEditors(st.candidates); built = true; }
+    if (!built) { const first = !$('#editors').innerHTML; buildEditors(st.candidates); built = true; if (first) offerDemoImport(); }
     const votes = Object.values(st.votes);
     const n = votes.length, total = C.TOTAL_STUDENTS;
 
@@ -682,6 +688,37 @@ function renderDashboard(email) {
       $('.rm', ed).disabled = !has || ed.dataset.busy === '1';
       $('.up', ed).textContent = has ? '포스터 바꾸기' : '포스터 올리기';
     });
+  }
+
+  // 데모 모드에서 이 브라우저에 넣어 둔 후보 정보가 있으면, Firebase로 한 번에 옮길 수 있게 해요.
+  function offerDemoImport() {
+    if (DEMO) return;
+    let demo = null;
+    try { demo = JSON.parse(localStorage.getItem('cheoram-poll-demo') || 'null'); } catch {}
+    const cands = demo?.candidates || {}, posters = demo?.posters || {};
+    const count = RACES.reduce((k, r) => k + NUMS.filter(n => (cands[r.id]?.[n]?.name || '').trim()).length, 0);
+    const pcount = Object.keys(posters).length;
+    if (!count && !pcount) return;
+    $('#demoImport').innerHTML = `<section class="card export-row">
+      <div><b>데모 때 넣은 후보 정보가 이 브라우저에 있어요</b>
+        <p class="tiny" style="margin:4px 0 0">후보 ${count}명, 포스터 ${pcount}장을 Firebase로 옮기면 모든 사람에게 보여요. 이미 넣은 값은 덮어써요.</p></div>
+      <div class="row-btns"><button class="btn sm" id="imp" type="button">가져오기</button><button class="btn ghost sm" id="impNo" type="button">숨기기</button></div>
+    </section>`;
+    $('#impNo').onclick = () => { $('#demoImport').innerHTML = ''; };
+    $('#imp').onclick = async () => {
+      const btn = $('#imp'); btn.disabled = true; btn.textContent = '옮기는 중…';
+      try {
+        for (const r of RACES) for (const n of NUMS) {
+          const c = cands[r.id]?.[n];
+          if (c && (c.name || '').trim()) await api.saveCandidate(r.id, n, { name: String(c.name).trim().slice(0, 20), pledge: String(c.pledge || '').trim().slice(0, 60) });
+          const p = posters[posterId(r.id, n)];
+          if (typeof p === 'string' && p.startsWith('data:image/')) await api.setPoster(posterId(r.id, n), p);
+        }
+        $('#demoImport').innerHTML = '<section class="card export-row"><b>후보 정보를 옮겼어요. 이제 모든 사람에게 보여요.</b></section>';
+        // 편집칸을 새 값으로 다시 그려요
+        built = false; if (state) paint(state);
+      } catch (e) { btn.disabled = false; btn.textContent = '다시 시도'; fail(e); }
+    };
   }
 
   function buildEditors(cands) {
