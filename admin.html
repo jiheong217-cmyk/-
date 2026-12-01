@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201k"></script>
-<script src="vendor/qrcode.js?v=20261201k"></script>
+<script src="config.js?v=20261201l"></script>
+<script src="vendor/qrcode.js?v=20261201l"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201k">
+<link rel="stylesheet" href="style.css?v=20261201l">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201k'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201l'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -526,7 +526,7 @@ function renderDashboard(email) {
 
     <h2 class="sec-title">조사 기간</h2>
     <section class="card">
-      <p class="tiny" style="margin:0 0 12px">시작·마감 시각을 정하면 그 시간에만 응답을 받아요. 학생 화면에 남은 시간이 보여요. 비워 두면 위의 열기/닫기 버튼으로만 정해요.</p>
+      <p class="tiny" style="margin:0 0 12px">시작·마감 시각을 정하면 그 시간에만 응답을 받아요. 학생 화면에 남은 시간이 보여요. 비워 두면 위의 조사 시작/일시 중지 버튼으로만 정해요.</p>
       <div class="sched">
         <div class="field"><label for="sStart">시작</label><input type="datetime-local" class="input" id="sStart"></div>
         <div class="field"><label for="sEnd">마감</label><input type="datetime-local" class="input" id="sEnd"></div>
@@ -569,7 +569,17 @@ function renderDashboard(email) {
   let state = null, built = false;
   const fail = e => { $('#dErr').textContent = '작업하지 못했어요: ' + (e?.code || e?.message || e); };
   $('#out').onclick = () => api.logout();
-  $('#toggle').onclick = () => state && !state.settings.done && api.setOpen(!state.settings.open).catch(fail);
+  $('#toggle').onclick = async () => {
+    if (!state) return;
+    if (state.settings.done) {
+      // 끝난 조사를 새로 시작: 응답·학번 참여 기록을 지우고, 결과를 다시 가리고, 조사를 열어요 (명단·후보는 그대로)
+      if (!confirm('새 조사를 시작할까요?\n\n지금까지의 응답과 학번 참여 기록이 모두 지워지고, 결과는 다시 가려져요. 학번 명단과 후보 정보는 그대로예요. 되돌릴 수 없어요.')) return;
+      try { await api.clearVotes(); await api.setReveal(false); await api.setDone(false); await api.setOpen(true); } catch (e) { fail(e); }
+      return;
+    }
+    if (!state.settings.open && !confirm('조사를 시작할까요? 학생들이 바로 응답할 수 있게 돼요.')) return;
+    api.setOpen(!state.settings.open).catch(fail);
+  };
   $('#qrPreview').innerHTML = qrSvg(STUDENT_URL);
   $('#prPoster').onclick = () => printNow(posterHtml(STUDENT_URL, state?.settings), 'poster');
   $('#prSlips').onclick = () => printNow(slipsHtml(STUDENT_URL, state?.settings), 'slips');
@@ -592,7 +602,7 @@ function renderDashboard(email) {
     } catch (e) { sMsg('저장하지 못했어요: ' + (e?.code || e?.message || e), true); }
   };
   $('#sClear').onclick = async () => {
-    try { await api.setSchedule(null, null); $('#sStart').value = $('#sEnd').value = ''; sMsg('기간을 지웠어요. 이제 열기/닫기 버튼으로만 정해요.'); }
+    try { await api.setSchedule(null, null); $('#sStart').value = $('#sEnd').value = ''; sMsg('기간을 지웠어요. 이제 조사 시작/일시 중지 버튼으로만 정해요.'); }
     catch (e) { sMsg('지우지 못했어요: ' + (e?.code || e?.message || e), true); }
   };
 
@@ -709,9 +719,8 @@ function renderDashboard(email) {
     $('#sOpen').className = 'pill ' + (ps.state === 'open' ? 'on' : 'off');
     $('#sOpen').textContent = label;
     const done = !!st.settings.done;
-    $('#toggle').style.display = done ? 'none' : ''; // .btn 이 display 를 정해서 hidden 대신 써요
-    $('#toggle').textContent = st.settings.open ? '닫기' : '열기';
-    $('#toggle').className = 'btn sm' + (st.settings.open ? ' ghost' : '');
+    $('#toggle').textContent = done ? '새 조사 시작' : st.settings.open ? '일시 중지' : '조사 시작';
+    $('#toggle').className = 'btn sm' + (st.settings.open && !done ? ' ghost' : '');
     $('#sSave').disabled = $('#sClear').disabled = done;
     $('#sWhen').textContent = ps.done ? '결과를 열어서 끝났어요' : ps.state === 'open' && ps.end ? `마감까지 ${fmtLeft(ps.end - api.now())}`
       : ps.state === 'before' ? `${fmtDate(ps.at)} 시작` : ps.state === 'ended' ? `${fmtDate(ps.at)} 마감` : '';
