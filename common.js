@@ -75,7 +75,12 @@ function initLightbox() {
 }
 
 /* ---------------- 공통 머리글 ---------------- */
+export const THEMES = ['classic', 'poster', 'pastel', 'neon'];
 export function setupChrome(subtitle) {
+  // 디자인 테마: 주소의 ?theme= 가 먼저, 없으면 config.js 의 THEME
+  const q = new URLSearchParams(location.search).get('theme');
+  const theme = THEMES.includes(q) ? q : (THEMES.includes(C.THEME) ? C.THEME : 'classic');
+  document.documentElement.dataset.theme = theme;
   document.title = subtitle ? `${subtitle} · ${C.SITE_NAME}` : `${C.TITLE} · ${C.SITE_NAME}`;
   const bar = document.createElement('header');
   bar.className = 'brandbar';

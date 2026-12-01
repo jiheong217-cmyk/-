@@ -809,3 +809,109 @@ textarea.roster { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mo
 .pz-fbig b { font-size: clamp(28px, 6vmin, 64px); font-weight: 900; letter-spacing: -.03em; line-height: 1.1; }
 .pz-fbig span { font-size: clamp(12px, 2vmin, 18px); opacity: .7; }
 @media (max-width: 700px) { .pz-fgrid { grid-template-columns: 1fr; } }
+
+/* =========================================================
+   디자인 테마 (config.js 의 THEME 또는 주소 ?theme=)
+   classic 은 위의 기본 스타일 그대로예요.
+   ========================================================= */
+
+/* ---------- B. 선거 포스터: 종이 질감 · 빨강+남색 · 굵은 테두리와 딱 떨어지는 그림자 ---------- */
+:root[data-theme="poster"] {
+  --bg: #f4efe4; --surface: #fffdf7; --surface-2: #efe7d6; --text: #16182a; --muted: #5c584c;
+  --line: rgba(19, 35, 91, .18); --line-strong: rgba(19, 35, 91, .35);
+  --brand: #c8102e; --brand-ink: #ffffff; --brand-soft: #fbe2e5; --brand-deep: #13235b; --brand-deep-2: #0d1a47; --accent: #f4c152;
+  --c1: #2a4fc9; --c2: #e2622a; --ok: #0f7a49; --ok-soft: #dff2e8; --warn: #b3261e; --warn-soft: #fbe3e1;
+  --radius: 12px; --radius-sm: 10px;
+  --shadow-sm: 2px 2px 0 #13235b; --shadow: 4px 4px 0 #13235b; --shadow-lg: 7px 7px 0 #13235b;
+  color-scheme: light;
+}
+[data-theme="poster"] body { background-color: var(--bg); background-image: radial-gradient(rgba(19, 35, 91, .06) 1px, transparent 1.2px); background-size: 7px 7px; }
+[data-theme="poster"] .brandbar { background: #13235b; border-bottom: 5px solid #c8102e; }
+[data-theme="poster"] .hero-band { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 16px, transparent 16px 32px), linear-gradient(180deg, #13235b, #0d1a47); border-bottom: 10px solid #c8102e; }
+[data-theme="poster"] .hero-band h1 { text-shadow: 4px 4px 0 #c8102e; }
+[data-theme="poster"] .hero-art { opacity: .12; }
+[data-theme="poster"] .chip { border-radius: 6px; font-weight: 900; }
+[data-theme="poster"] .chip.on-dark { background: #c8102e; box-shadow: none; }
+[data-theme="poster"] .card, [data-theme="poster"] .cand-card, [data-theme="poster"] .opt .box, [data-theme="poster"] .grade-btn, [data-theme="poster"] .stat { border: 2px solid #13235b; }
+[data-theme="poster"] .lift { box-shadow: 7px 7px 0 #c8102e; }
+[data-theme="poster"] .btn { border: 2px solid #13235b; box-shadow: 3px 3px 0 #13235b; border-radius: 10px; }
+[data-theme="poster"] .btn:hover { filter: none; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #13235b; }
+[data-theme="poster"] .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #13235b; }
+[data-theme="poster"] .btn.ghost { box-shadow: 3px 3px 0 #13235b; }
+[data-theme="poster"] .btn[disabled] { box-shadow: none; }
+[data-theme="poster"] .cand-card:hover, [data-theme="poster"] .grade-btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #c8102e; }
+[data-theme="poster"] .no-badge { background: #c8102e; border-radius: 6px; }
+[data-theme="poster"] .sec-title::before { width: 14px; height: 14px; border-radius: 3px; background: #c8102e; transform: rotate(45deg); }
+[data-theme="poster"] .opt input:checked + .box { box-shadow: 4px 4px 0 #c8102e; border-color: #c8102e; }
+[data-theme="poster"] .steps i { border-radius: 2px; height: 7px; }
+[data-theme="poster"] .anon-note, [data-theme="poster"] .purpose .pp-item { border: 2px solid #13235b; }
+
+/* ---------- C. 파스텔 캠퍼스: 라벤더·핑크·피치, 둥글고 친근하게 ---------- */
+:root[data-theme="pastel"] {
+  --bg: #f8f6ff; --surface: #ffffff; --surface-2: #f4f1ff; --text: #2a2450; --muted: #6f6a92;
+  --line: rgba(90, 70, 170, .12); --line-strong: rgba(90, 70, 170, .24);
+  --brand: #7a5af8; --brand-ink: #ffffff; --brand-soft: #efeaff; --brand-deep: #5b3fd6; --brand-deep-2: #7a5af8; --accent: #ff8fc0;
+  --c1: #2a4fc9; --c2: #e2622a; --ok: #14946a; --ok-soft: #e1f7ee;
+  --radius: 26px; --radius-sm: 18px;
+  --shadow-sm: 0 2px 8px -2px rgba(122, 90, 248, .2); --shadow: 0 12px 30px -14px rgba(122, 90, 248, .38); --shadow-lg: 0 30px 60px -22px rgba(122, 90, 248, .5);
+  color-scheme: light;
+}
+[data-theme="pastel"] body { background: radial-gradient(70% 40% at 0% 0%, #ffe9f4 0%, transparent 60%), radial-gradient(60% 40% at 100% 30%, #e4f6ff 0%, transparent 60%), #f8f6ff; }
+[data-theme="pastel"] .brandbar { background: linear-gradient(90deg, #6d4cf5, #ff7eb6); }
+[data-theme="pastel"] .hero-band { background: radial-gradient(60% 80% at 90% 10%, rgba(255, 255, 255, .25), transparent 60%), linear-gradient(135deg, #6f4ef2 0%, #a65cf0 42%, #e8619f 75%, #f58a5e 100%); }
+[data-theme="pastel"] .hero-band .sub { color: rgba(255, 255, 255, .95); text-shadow: 0 1px 8px rgba(60, 20, 120, .35); }
+[data-theme="pastel"] .hero-band h1 { text-shadow: 0 2px 16px rgba(60, 20, 120, .3); }
+[data-theme="pastel"] .hero-art { opacity: .2; }
+[data-theme="pastel"] .chip.on-dark { background: rgba(255, 255, 255, .22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); }
+[data-theme="pastel"] .btn { background: linear-gradient(135deg, #7a5af8, #c26bff); border-radius: 999px; box-shadow: 0 12px 24px -12px rgba(122, 90, 248, .9); }
+[data-theme="pastel"] .btn.ghost { background: #fff; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+[data-theme="pastel"] .btn.danger { background: var(--warn-soft); color: var(--warn); box-shadow: none; }
+[data-theme="pastel"] .btn[disabled] { background: var(--surface-2); color: var(--muted); }
+[data-theme="pastel"] .grade-btn:hover { background: linear-gradient(135deg, #f1ecff, #ffeef7); border-color: #c9b8ff; }
+[data-theme="pastel"] .opt input:checked + .box { background: linear-gradient(135deg, #f1ecff, #ffeef7); border-color: #a98bff; }
+[data-theme="pastel"] .no-badge { background: rgba(122, 90, 248, .85); }
+[data-theme="pastel"] .sec-title::before { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #7a5af8, #ff8fc0); }
+[data-theme="pastel"] .steps i.on { background: linear-gradient(90deg, #7a5af8, #ff8fc0); }
+[data-theme="pastel"] .pp-num { background: linear-gradient(135deg, #7a5af8, #ff8fc0); }
+
+/* ---------- D. 네온 나이트: 검은 바탕 · 시안/마젠타 네온 · 유리 카드 ---------- */
+:root[data-theme="neon"] {
+  --bg: #06060d; --surface: rgba(255, 255, 255, .045); --surface-2: rgba(255, 255, 255, .07); --text: #f1f1ff; --muted: #a3a3c6;
+  --line: rgba(255, 255, 255, .1); --line-strong: rgba(255, 255, 255, .2);
+  --brand: #22e3ff; --brand-ink: #001218; --brand-soft: rgba(34, 227, 255, .14); --brand-deep: #06060d; --brand-deep-2: #0a0a18; --accent: #ff3dce;
+  --c1: #6383f0; --c2: #e8783e; --ok: #4de2a0; --ok-soft: rgba(77, 226, 160, .13); --warn: #ff7a85; --warn-soft: rgba(255, 122, 133, .13);
+  --amber: #ffc163; --amber-soft: rgba(255, 193, 99, .13);
+  --radius: 20px; --radius-sm: 14px;
+  --shadow-sm: none; --shadow: 0 0 0 1px rgba(255, 255, 255, .03), 0 20px 40px -24px rgba(0, 0, 0, .9); --shadow-lg: 0 0 44px -8px rgba(34, 227, 255, .4);
+  color-scheme: dark;
+}
+[data-theme="neon"] body { background: radial-gradient(60% 50% at 85% 0%, rgba(255, 61, 206, .18), transparent 60%), radial-gradient(60% 50% at 0% 35%, rgba(34, 227, 255, .13), transparent 60%), #06060d; }
+[data-theme="neon"] .brandbar { background: rgba(6, 6, 13, .75); border-bottom: 1px solid rgba(34, 227, 255, .25); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+[data-theme="neon"] .brandbar .mark { box-shadow: 0 0 18px -2px rgba(34, 227, 255, .7), inset 0 0 0 1px rgba(34, 227, 255, .5); }
+[data-theme="neon"] .hero-band {
+  background:
+    linear-gradient(rgba(34, 227, 255, .07) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgba(34, 227, 255, .07) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(70% 90% at 50% 0%, rgba(255, 61, 206, .38), transparent 62%), #0a0a18;
+  border-bottom: 1px solid rgba(34, 227, 255, .25);
+}
+[data-theme="neon"] .hero-band h1 { background: linear-gradient(90deg, #22e3ff, #a78bfa, #ff3dce); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-theme="neon"] .hero-art { stroke: #22e3ff; opacity: .16; }
+[data-theme="neon"] .card, [data-theme="neon"] .cand-card, [data-theme="neon"] .opt .box, [data-theme="neon"] .grade-btn, [data-theme="neon"] .stat { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+[data-theme="neon"] .lift { background: rgba(12, 12, 26, .92); border-color: rgba(34, 227, 255, .3); }
+[data-theme="neon"] .modal .card { background: #11111f; }
+[data-theme="neon"] .btn { box-shadow: 0 0 26px -6px rgba(34, 227, 255, .8); }
+[data-theme="neon"] .btn.ghost { box-shadow: inset 0 0 0 1px var(--line-strong); }
+[data-theme="neon"] .btn[disabled] { box-shadow: none; }
+[data-theme="neon"] .input, [data-theme="neon"] .select { background: rgba(255, 255, 255, .05); }
+[data-theme="neon"] .opt input:checked + .box { box-shadow: 0 0 0 1px var(--brand), 0 0 26px -6px rgba(34, 227, 255, .6); }
+[data-theme="neon"] .grade-btn:hover { box-shadow: 0 0 30px -6px rgba(34, 227, 255, .6); }
+[data-theme="neon"] .cand-card:hover { box-shadow: 0 0 34px -6px rgba(255, 61, 206, .55); }
+[data-theme="neon"] .no-badge { background: rgba(6, 6, 13, .7); box-shadow: inset 0 0 0 1px rgba(34, 227, 255, .5); }
+[data-theme="neon"] .sec-title::before { background: #22e3ff; box-shadow: 0 0 12px #22e3ff; }
+[data-theme="neon"] .steps i.on { background: linear-gradient(90deg, #22e3ff, #ff3dce); box-shadow: 0 0 10px rgba(34, 227, 255, .6); }
+[data-theme="neon"] .check svg { stroke: #001218; }
+[data-theme="neon"] .anon-note { background: rgba(77, 226, 160, .08); border: 1px solid rgba(77, 226, 160, .25); }
+[data-theme="neon"] .cautions { background: rgba(255, 193, 99, .08); }
+[data-theme="neon"] .export-row { background: rgba(34, 227, 255, .07); }
+[data-theme="neon"] .qr-box { background: #fff; }
