@@ -645,3 +645,18 @@ h3 { font-size: 16px; margin: 0; letter-spacing: -.01em; }
 .export-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--brand-soft); border-color: transparent; box-shadow: none; }
 .export-row > div { flex: 1; min-width: 240px; }
 .export-row code { font-size: 12px; background: var(--surface); padding: 1px 6px; border-radius: 6px; }
+
+/* 조사 목적 안내 */
+.purpose { margin-top: 18px; padding: 22px 20px; }
+.purpose h2 { font-size: 19px; margin-bottom: 8px; }
+.pp-intro { margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.65; }
+.pp-why { display: grid; gap: 10px; }
+.pp-item { display: flex; gap: 12px; align-items: flex-start; background: var(--surface-2); border-radius: 14px; padding: 12px 14px; }
+.pp-num { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--brand); color: var(--brand-ink); font-size: 13px; font-weight: 800; }
+.pp-item b { display: block; font-size: 15px; }
+.pp-item p { margin: 2px 0 0; font-size: 14px; color: var(--muted); line-height: 1.55; }
+.pp-promise { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pp-promise h3 { font-size: 15px; margin-bottom: 8px; }
+.pp-promise ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pp-promise li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+.pp-promise svg { width: 16px; height: 16px; margin-top: 3px; fill: none; stroke: var(--ok); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

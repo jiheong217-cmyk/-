@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>철암중학교 회장, 부회장 선거 여론조사</title>
-<script src="config.js?v=20261201g"></script>
+<script src="config.js?v=20261201h"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201g">
+<link rel="stylesheet" href="style.css?v=20261201h">
 </head>
 <body>
 <main id="app" class="wrap">
@@ -30,7 +30,7 @@
 
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, genderLabel, $, esc, createApi, setupChrome, loadingHtml,
-         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft } from './common.js?v=20261201g'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft } from './common.js?v=20261201h'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome();
 const app = $('#app');
@@ -96,6 +96,20 @@ function stepsHtml(i, label) {
     <span class="step-label">${i} / 3 · ${label}</span></div>`;
 }
 
+// 조사 목적 안내 (문구는 config.js 의 PURPOSE 에서 바꿔요)
+function purposeHtml() {
+  const P = C.PURPOSE;
+  if (!P) return '';
+  return `<section class="card purpose" aria-labelledby="pp-title">
+    <h2 id="pp-title">이 여론조사는 왜 하나요?</h2>
+    <p class="pp-intro">${esc(P.intro)}</p>
+    ${P.why?.length ? `<div class="pp-why">${P.why.map(([t, d], i) => `
+      <div class="pp-item"><span class="pp-num">${i + 1}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('')}</div>` : ''}
+    ${P.promises?.length ? `<div class="pp-promise"><h3>이렇게 지켜요</h3>
+      <ul>${P.promises.map(t => `<li>${ICON.one}<span>${esc(t)}</span></li>`).join('')}</ul></div>` : ''}
+  </section>`;
+}
+
 /* 1. 첫 화면 */
 async function renderIntro(failed = false, refetch = false) {
   if (refetch) { try { settings = await api.getSettings(); } catch {} }
@@ -109,6 +123,7 @@ async function renderIntro(failed = false, refetch = false) {
       <p class="sub">학년과 성별을 고른 뒤, 부문마다 지지하는 후보를 한 명씩 골라 주세요.</p>
     </section>
     <section class="card stack lift">${statusHtml(failed)}</section>
+    ${purposeHtml()}
     <h2 class="sec-title">후보 소개</h2>
     ${RACES.map(r => `
       <div class="race-gallery">
@@ -126,10 +141,8 @@ async function renderIntro(failed = false, refetch = false) {
       </div>`).join('')}
     <p class="tiny center" style="margin-top:14px">포스터를 누르면 크게 볼 수 있어요.</p>
     <ul class="notes card">
-      <li>누가 어떻게 응답했는지 아무도 알 수 없어요.</li>
       <li>한 사람이 한 번만 응답해 주세요. 같은 기기에서는 한 번만 제출돼요.</li>
-      <li>이 조사는 실제 투표와 관계없는 참고용 여론조사예요. 결과는 실제 선거 결과와 다를 수 있어요.</li>
-      <li>결과는 선거관리위원회만 확인하고, 학생 사이트에는 공개하지 않아요.</li>
+      <li>결과는 실제 선거 결과와 다를 수 있어요.</li>
     </ul>`;
   $('#go')?.addEventListener('click', renderGrade);
 }
