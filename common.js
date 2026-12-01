@@ -205,7 +205,7 @@ function makeDemo() {
   window.addEventListener('storage', e => { if (e.key === KEY) listeners.forEach(f => f()); });
   let id = null;
   try { id = localStorage.getItem(KEY + '-id'); } catch {}
-  if (!id) { id = crypto.randomUUID(); try { localStorage.setItem(KEY + '-id', id); } catch {} }
+  if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); try { localStorage.setItem(KEY + '-id', id); } catch {} }
   let user = null, authCb = null;
   try { user = sessionStorage.getItem(KEY + '-user'); } catch {}
   return {
@@ -241,7 +241,7 @@ function makeDemo() {
     },
     async setPublic(summary) { load().pub = summary || null; save(); },
     async clearVotes() { load().votes = {}; save(); },
-    async saveCandidate(race, n, data) { const d = load(); (d.candidates[race] ||= {})[n] = data; save(); },
+    async saveCandidate(race, n, data) { const d = load(); (d.candidates[race] = d.candidates[race] || {})[n] = data; save(); },
     async setPoster(pid, url) {
       const d = load(), prev = d.posters[pid];
       if (url) d.posters[pid] = url; else delete d.posters[pid];

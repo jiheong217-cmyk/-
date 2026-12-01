@@ -11,7 +11,24 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="app" class="wrap wide"></main>
+<main id="app" class="wrap wide">
+  <p class="sub" style="text-align:center;padding:48px 0">불러오는 중…</p>
+  <noscript><div class="card" style="margin-top:24px">이 사이트는 자바스크립트가 필요해요. 크롬이나 사파리로 열어 주세요.</div></noscript>
+</main>
+<script>
+  // 화면이 8초 안에 안 나오면(예전 브라우저 등) 해결 방법을 보여 줘요.
+  setTimeout(function () {
+    var app = document.getElementById('app');
+    if (app && app.getAttribute('data-ready') !== '1') {
+      app.innerHTML = '<div style="max-width:520px;margin:32px auto;padding:20px;border:1px solid #ddd;border-radius:16px;background:#fff;color:#141a2e;font-family:sans-serif;line-height:1.6">'
+        + '<h2 style="margin:0 0 8px;font-size:19px">화면이 나오지 않나요?</h2>'
+        + '<ol style="margin:0;padding-left:20px"><li>새로고침해 보세요.</li>'
+        + '<li>카카오톡·인스타그램 같은 앱 안에서 열었다면, 오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>(크롬·사파리)를 눌러 주세요.</li>'
+        + '<li>휴대폰 소프트웨어나 브라우저를 최신 버전으로 업데이트해 주세요.</li>'
+        + '<li>학교 와이파이에서 안 되면 휴대폰 데이터로 열어 보세요.</li></ol></div>';
+    }
+  }, 8000);
+</script>
 <div id="print" aria-hidden="true"></div>
 
 <script type="module">
@@ -22,14 +39,15 @@ import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, 
 setupChrome('관리자');
 const app = $('#app');
 app.innerHTML = loadingHtml;
+app.dataset.ready = '1'; // 스크립트가 제대로 실행됐다는 표시 (안 되면 8초 뒤 도움말이 떠요)
 const STUDENT_URL = new URL('./', location.href).href;
 
 let api;
-try { api = await createApi(); }
-catch (e) {
+const showFail = e => {
   app.innerHTML = '<div class="card" style="margin-top:24px"><h2>연결하지 못했어요</h2><p class="sub">인터넷 연결을 확인하고 새로고침해 주세요.</p></div>';
-  throw e;
-}
+  app.dataset.ready = '1';
+  console.error(e);
+};
 
 let stopWatch = null;
 // 로그인 상태 확인은 스크립트 맨 끝에서 시작해요 (아래 상수들이 먼저 준비되도록).
@@ -195,7 +213,7 @@ function viewTrend(r, names, votes) {
   if (vs.length < 2) return '<p class="tiny" style="margin:0">응답이 2개 이상 모이면 지지율 변화가 보여요.</p>';
   let a = 0;
   const pts = vs.map((v, i) => { if (v[r.id] === '1') a++; return { t: v.ts || 0, n: i + 1, p1: a / (i + 1) * 100 }; });
-  const t0 = pts[0].t, t1 = pts.at(-1).t, byTime = t1 > t0;
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t, byTime = t1 > t0;
   const W = 320, H = 180, L = 36, R = 12, T = 10, B = 26, iw = W - L - R, ih = H - T - B;
   const xs = pts.map((pt, i) => L + (byTime ? (pt.t - t0) / (t1 - t0) : i / (pts.length - 1)) * iw);
   const y = p => T + (100 - p) / 100 * ih;
@@ -212,11 +230,11 @@ function viewTrend(r, names, votes) {
       <line x1="${xs[i].toFixed(1)}" x2="${xs[i].toFixed(1)}" y1="${T}" y2="${T + ih}"/>
       <circle class="k1" cx="${xs[i].toFixed(1)}" cy="${y(pt.p1).toFixed(1)}" r="4"/><circle class="k2" cx="${xs[i].toFixed(1)}" cy="${y(100 - pt.p1).toFixed(1)}" r="4"/></g>`;
   }).join('');
-  const last = pts.at(-1);
+  const last = pts[pts.length - 1], xe = xs[xs.length - 1];
   return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(r.title)} 지지율 추이">
       ${grid}
       <path class="ln k1" d="${line('1')}"/><path class="ln k2" d="${line('2')}"/>
-      <circle class="end k1" cx="${xs.at(-1)}" cy="${y(last.p1)}" r="4"/><circle class="end k2" cx="${xs.at(-1)}" cy="${y(100 - last.p1)}" r="4"/>
+      <circle class="end k1" cx="${xe}" cy="${y(last.p1)}" r="4"/><circle class="end k2" cx="${xe}" cy="${y(100 - last.p1)}" r="4"/>
       ${bands}
       <text class="ax" x="${L}" y="${H - 6}">${xl[0]}</text><text class="ax" x="${W - R}" y="${H - 6}" text-anchor="end">${xl[1]}</text>
     </svg>
@@ -624,7 +642,7 @@ function renderDashboard(email) {
   }
 }
 
-startAuth();
+createApi().then(a => { api = a; startAuth(); }, showFail);
 </script>
 </body>
 </html>
