@@ -75,7 +75,7 @@ function initLightbox() {
 }
 
 /* ---------------- 공통 머리글 ---------------- */
-export const THEMES = ['classic', 'poster', 'pastel', 'neon'];
+export const THEMES = ['public', 'classic', 'poster', 'pastel', 'neon'];
 export function setupChrome(subtitle) {
   // 디자인 테마: 주소의 ?theme= 가 먼저, 없으면 config.js 의 THEME
   const q = new URLSearchParams(location.search).get('theme');
@@ -102,6 +102,17 @@ export function setupChrome(subtitle) {
       : '<b>아직 연습용(데모) 사이트예요.</b> 여기서 한 응답은 이 기기에만 남고 선거관리위원회에 전달되지 않아요.';
     bar.after(d);
   }
+  // 학교 공식형(public) 테마: 맨 위 운영 기관 안내 띠와 맨 아래 기관 정보 (다른 테마에서는 CSS로 숨겨요)
+  const strip = document.createElement('div');
+  strip.className = 'site-strip';
+  strip.innerHTML = `<div class="in">${esc(C.SITE_NAME.replace('철암중 ', '철암중학교 '))}에서 운영하는 누리집입니다</div>`;
+  bar.before(strip);
+  const foot = document.createElement('footer');
+  foot.className = 'site-foot';
+  foot.innerHTML = `<div class="in"><b>${esc(C.SITE_NAME.replace('철암중 ', '철암중학교 '))}</b>
+    <span>학생회 선거 여론조사 · 학습용 참고 조사</span>
+    <span>응답은 익명으로 처리되며, 결과는 실제 투표가 끝난 뒤 공개합니다.</span></div>`;
+  document.body.appendChild(foot);
   initLightbox();
 }
 export const loadingHtml = '<p class="sub" style="text-align:center;padding:48px 0">불러오는 중…</p>';

@@ -915,3 +915,65 @@ textarea.roster { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mo
 [data-theme="neon"] .cautions { background: rgba(255, 193, 99, .08); }
 [data-theme="neon"] .export-row { background: rgba(34, 227, 255, .07); }
 [data-theme="neon"] .qr-box { background: #fff; }
+
+/* 공식형 전용 요소: 다른 테마에서는 숨겨요 */
+.site-strip, .site-foot { display: none; }
+
+/* ---------- E. 학교 공식형: 공공기관·학교 누리집 느낌 ---------- */
+:root[data-theme="public"] {
+  --bg: #f4f6fa; --surface: #ffffff; --surface-2: #f1f4f9; --text: #1b2333; --muted: #5a6577;
+  --line: #d9dee7; --line-strong: #b8c0cd;
+  --brand: #1f5bd6; --brand-ink: #ffffff; --brand-soft: #e8f0fe; --brand-deep: #0f2f6b; --brand-deep-2: #0f2f6b; --accent: #1f5bd6;
+  --c1: #2a4fc9; --c2: #e2622a; --ok: #0f7a49; --ok-soft: #e6f4ec; --warn: #c0262d; --warn-soft: #fdeceb;
+  --radius: 10px; --radius-sm: 8px;
+  --shadow-sm: none; --shadow: 0 1px 2px rgba(16, 24, 40, .05); --shadow-lg: 0 8px 24px -12px rgba(16, 24, 40, .18);
+  color-scheme: light;
+}
+[data-theme="public"] body { background: var(--bg); }
+[data-theme="public"] #app > * { animation: none; }
+[data-theme="public"] .site-strip { display: block; background: #eef1f6; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+[data-theme="public"] .site-strip .in { max-width: 920px; margin: 0 auto; padding: 6px 16px; display: flex; align-items: center; gap: 6px; }
+[data-theme="public"] .site-strip .in::before { content: ""; width: 14px; height: 10px; border-radius: 2px; background: linear-gradient(180deg, #1f5bd6 0 50%, #0f2f6b 50% 100%); flex: none; }
+[data-theme="public"] .brandbar { background: #fff; color: var(--brand-deep); border-bottom: 2px solid var(--brand-deep); }
+[data-theme="public"] .brandbar .in { padding: 14px 16px; font-size: 18px; }
+[data-theme="public"] .brandbar .mark { background: var(--brand); color: #fff; box-shadow: none; border-radius: 8px; }
+[data-theme="public"] .brandbar em { background: var(--brand-soft); color: var(--brand); }
+/* 첫 화면: 그라데이션 대신 차분한 제목 영역 + 이동 경로 */
+[data-theme="public"] .hero-band { color: var(--text); background: #fff; border-bottom: 1px solid var(--line); padding: 22px calc(50vw - 50% + 4px) 26px; }
+[data-theme="public"] .hero-band::before { content: "홈  ›  학생자치  ›  선거 여론조사"; display: block; white-space: pre; font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+[data-theme="public"] .hero-band h1 { color: var(--brand-deep); font-size: clamp(24px, 6.2vw, 32px); margin: 10px 0 8px; }
+[data-theme="public"] .hero-band .sub { color: var(--muted); }
+[data-theme="public"] .hero-art { display: none; }
+[data-theme="public"] .chip { border-radius: 4px; font-size: 12px; }
+[data-theme="public"] .chip.on-dark { background: var(--brand-soft); color: var(--brand); box-shadow: none; }
+[data-theme="public"] .chip .dot { background: var(--brand); box-shadow: none; }
+[data-theme="public"] .lift { margin-top: 16px; box-shadow: var(--shadow); }
+[data-theme="public"] .card { border-color: var(--line); }
+[data-theme="public"] .sec-title { font-size: 19px; padding-bottom: 10px; border-bottom: 2px solid var(--brand-deep); margin: 36px 0 16px; }
+[data-theme="public"] .sec-title::before { display: none; }
+[data-theme="public"] .btn { border-radius: 8px; box-shadow: none; }
+[data-theme="public"] .btn:hover { filter: none; background: #184bb3; }
+[data-theme="public"] .btn.ghost { background: #fff; box-shadow: inset 0 0 0 1px var(--line-strong); }
+[data-theme="public"] .btn.ghost:hover { background: var(--surface-2); }
+[data-theme="public"] .btn.danger:hover { background: var(--warn-soft); }
+[data-theme="public"] .btn.lg { border-radius: 10px; }
+[data-theme="public"] .btn:hover svg { transform: none; }
+[data-theme="public"] .facts svg { stroke: var(--brand); }
+[data-theme="public"] .cand-card, [data-theme="public"] .opt .box, [data-theme="public"] .grade-btn, [data-theme="public"] .stat { border: 1px solid var(--line); box-shadow: none; }
+[data-theme="public"] .cand-card:hover, [data-theme="public"] .grade-btn:hover { transform: none; box-shadow: none; border-color: var(--brand); }
+[data-theme="public"] .cand-card:hover .poster img { transform: none; }
+[data-theme="public"] .no-badge { background: var(--brand-deep); border-radius: 4px; }
+[data-theme="public"] .opt input:checked + .box { box-shadow: none; border: 2px solid var(--brand); background: var(--brand-soft); }
+[data-theme="public"] .grade-btn { border-radius: 10px; }
+[data-theme="public"] .steps i { border-radius: 2px; }
+[data-theme="public"] .purpose h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+[data-theme="public"] .pp-item { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+[data-theme="public"] .pp-num { border-radius: 4px; }
+[data-theme="public"] .notes { background: #fff; border: 1px solid var(--line); }
+[data-theme="public"] .anon-note { background: #f0f7f3; border: 1px solid #cfe6d8; border-radius: 8px; }
+[data-theme="public"] .bottom { background: #fff; }
+[data-theme="public"] .site-foot { display: block; background: #e9edf3; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; margin-top: 8px; }
+[data-theme="public"] .site-foot .in { max-width: 920px; margin: 0 auto; padding: 18px 16px 110px; display: flex; flex-direction: column; gap: 4px; }
+[data-theme="public"] .site-foot b { color: var(--text); font-size: 13px; }
+[data-theme="public"] .wrap { padding-bottom: 24px; }
+.stat .btn { white-space: nowrap; }
