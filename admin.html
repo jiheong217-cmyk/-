@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201f"></script>
-<script src="vendor/qrcode.js?v=20261201f"></script>
+<script src="config.js?v=20261201g"></script>
+<script src="vendor/qrcode.js?v=20261201g"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201f">
+<link rel="stylesheet" href="style.css?v=20261201g">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel } from './common.js?v=20261201f'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel } from './common.js?v=20261201g'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -61,13 +61,26 @@ function startAuth() {
 }
 
 // 관리자 이메일이 아닌 계정: 데이터베이스 규칙이 읽기를 막으면 이 화면을 보여 줘요.
-function renderNotAdmin(email) {
+async function renderNotAdmin(email) {
   stopWatch?.(); stopWatch = null;
-  app.innerHTML = `<div class="card stack" style="margin-top:24px;max-width:440px"><h2>관리자 계정이 아니에요</h2>
-    <p class="sub">${esc(email)} 계정으로는 관리자 사이트를 쓸 수 없어요. 관리자 이메일로 다시 로그인해 주세요.</p>
-    <p class="tiny" style="margin:0">관리자인데도 이 화면이 나오면, Firebase 규칙에 들어간 이메일과 로그인한 이메일이 같은지 확인해 주세요.</p>
-    <button class="btn ghost" id="out">로그아웃</button></div>`;
+  // 원인 구분: 누구나 읽을 수 있는 settings 를 읽어 봐요.
+  //  - 이것도 막히면 → 규칙이 아직 적용 안 됨 (잠금 모드 그대로)
+  //  - 이건 되면    → 규칙은 적용됐지만 규칙 안 이메일과 로그인 이메일이 다름
+  let rulesApplied = null;
+  try { await api.getSettings(); rulesApplied = true; } catch (e) { rulesApplied = !/permission/i.test(String(e?.code || e?.message || e)) ? null : false; }
+  const why = rulesApplied === false
+    ? `<div class="notice warn" style="margin:0"><b>원인: Firebase 규칙이 아직 적용되지 않았어요.</b><br>
+        데이터베이스가 아직 '잠금 모드' 그대로예요. Firebase → <b>Realtime Database</b>(Firestore 아님) → <b>규칙</b> 탭에 규칙을 붙여 넣고 <b>게시</b>를 눌렀는지 확인해 주세요.</div>`
+    : rulesApplied === true
+    ? `<div class="notice warn" style="margin:0"><b>원인: 규칙은 적용됐지만 관리자 이메일이 달라요.</b><br>
+        지금 로그인한 이메일: <b>${esc(email)}</b><br>규칙 안의 이메일이 이것과 같아야 해요. 규칙에 들어간 이메일을 확인해 주세요.</div>`
+    : `<div class="notice" style="margin:0">인터넷 연결을 확인하고 새로고침해 주세요.</div>`;
+  app.innerHTML = `<div class="card stack" style="margin-top:24px;max-width:480px"><h2>관리자 화면을 열 수 없어요</h2>
+    <p class="sub">${esc(email)} 계정으로 로그인했어요.</p>
+    ${why}
+    <div class="row-btns"><button class="btn sm" id="retry">다시 확인</button><button class="btn ghost sm" id="out">로그아웃</button></div></div>`;
   $('#out').onclick = () => api.logout();
+  $('#retry').onclick = () => location.reload();
 }
 
 /* ---------------- 로그인 ---------------- */
