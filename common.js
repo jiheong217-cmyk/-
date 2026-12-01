@@ -75,12 +75,19 @@ function initLightbox() {
 }
 
 /* ---------------- 공통 머리글 ---------------- */
-export const THEMES = ['public', 'classic', 'poster', 'pastel', 'neon'];
+export const THEMES = ['public', 'edu', 'notice', 'crest', 'classic', 'poster', 'pastel', 'neon'];
+const PUBLIC_BASE = ['public', 'edu', 'notice', 'crest']; // 학교 공식형 틀을 함께 쓰는 테마
 export function setupChrome(subtitle) {
   // 디자인 테마: 주소의 ?theme= 가 먼저, 없으면 config.js 의 THEME
   const q = new URLSearchParams(location.search).get('theme');
   const theme = THEMES.includes(q) ? q : (THEMES.includes(C.THEME) ? C.THEME : 'classic');
   document.documentElement.dataset.theme = theme;
+  if (PUBLIC_BASE.includes(theme)) document.documentElement.dataset.base = 'public';
+  if (theme === 'notice' && !document.getElementById('serif-font')) { // 가정통신문형: 제목용 명조체
+    const l = document.createElement('link'); l.id = 'serif-font'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;800&display=swap';
+    document.head.appendChild(l);
+  }
   document.title = subtitle ? `${subtitle} · ${C.SITE_NAME}` : `${C.TITLE} · ${C.SITE_NAME}`;
   const bar = document.createElement('header');
   bar.className = 'brandbar';
