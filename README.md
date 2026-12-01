@@ -1,4 +1,4 @@
-# 학생회 선거 여론조사
+# 철암중학교 학생회 선거 여론조사
 
 `index.html` 하나로 된 익명 여론조사 사이트예요. 응답은 Firebase Realtime Database에 저장돼요.
 
