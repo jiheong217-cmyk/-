@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>학생회 선거 여론조사</title>
+<script>
+/* ===================== 여기만 고치면 돼요 ===================== */
+window.POLL_CONFIG = {
+  // Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹)에서 복사해 붙여넣기.
+  // apiKey 가 비어 있으면 "데모 모드"로 동작해요 (이 브라우저에만 저장).
+  firebaseConfig: {
+    apiKey: "",
+    authDomain: "",
+    databaseURL: "",
+    projectId: "",
+    appId: "",
+  },
+  // 관리자(결과 보는 사람) 로그인 이메일. database.rules.json 에도 똑같이 적어야 해요.
+  ADMIN_EMAIL: "",
+
+  TITLE: "학생회 선거 여론조사",
+  SUBTITLE: "우리 반 친구들의 생각을 미리 들어 봐요",
+  TOTAL_STUDENTS: 31,
+
+  // 후보 이름과 한 줄 공약을 바꿔 주세요. id(p, v, v2)는 바꾸지 마세요.
+  races: [
+    { id: "p",  title: "회장", candidates: [
+      { name: "후보 이름", pledge: "한 줄 공약" },
+      { name: "후보 이름", pledge: "한 줄 공약" },
+    ]},
+    { id: "v",  title: "부회장", candidates: [
+      { name: "후보 이름", pledge: "한 줄 공약" },
+      { name: "후보 이름", pledge: "한 줄 공약" },
+    ]},
+    { id: "v2", title: "2학년 부회장", candidates: [
+      { name: "후보 이름", pledge: "한 줄 공약" },
+      { name: "후보 이름", pledge: "한 줄 공약" },
+    ]},
+  ],
+};
+/* ============================================================ */
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root {
+  --bg: #f3f5fa;
+  --surface: #ffffff;
+  --surface-2: #f6f8fc;
+  --text: #141a2e;
+  --muted: #5d6680;
+  --line: #e1e5ef;
+  --brand: #2f55d4;
+  --brand-ink: #ffffff;
+  --brand-soft: #e8eeff;
+  --ok: #138a52;
+  --ok-soft: #e3f5ec;
+  --warn: #b3261e;
+  --warn-soft: #fdecea;
+  --bar: #2f55d4;
+  --bar-muted: #b9c1d6;
+  --shadow: 0 1px 2px rgba(20,26,46,.05), 0 6px 20px rgba(20,26,46,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1320;
+    --surface: #181d2d;
+    --surface-2: #1f2537;
+    --text: #e9ecf5;
+    --muted: #9aa3bb;
+    --line: #2c3349;
+    --brand: #7d9bff;
+    --brand-ink: #0f1320;
+    --brand-soft: #24305a;
+    --ok: #4cc98b;
+    --ok-soft: #173528;
+    --warn: #ff8a80;
+    --warn-soft: #3a1f1f;
+    --bar: #7d9bff;
+    --bar-muted: #4a5270;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+}
+button, input { font: inherit; color: inherit; }
+.wrap { max-width: 560px; margin: 0 auto; padding: 24px 16px 120px; }
+.wrap.wide { max-width: 880px; }
+.demo {
+  background: #fff4d6; color: #6b4b00; font-size: 14px; text-align: center;
+  padding: 8px 16px; border-bottom: 1px solid #f0dca0;
+}
+@media (prefers-color-scheme: dark) { .demo { background: #3a3014; color: #f3d98a; border-color: #5a4a1c; } }
+
+.hero { padding: 20px 4px 24px; }
+.chip {
+  display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .02em;
+  color: var(--brand); background: var(--brand-soft); padding: 4px 10px; border-radius: 999px;
+}
+h1 { font-size: 26px; line-height: 1.3; margin: 12px 0 6px; letter-spacing: -.02em; }
+h2 { font-size: 19px; margin: 0; letter-spacing: -.01em; }
+h3 { font-size: 16px; margin: 0; }
+.sub { color: var(--muted); margin: 0; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+  padding: 20px; box-shadow: var(--shadow); margin-bottom: 16px;
+}
+.field label { display: block; font-weight: 600; margin-bottom: 8px; }
+.input {
+  width: 100%; padding: 14px 16px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: var(--surface-2); outline: none; transition: border-color .15s;
+}
+.input:focus { border-color: var(--brand); }
+.code-input { font-size: 24px; font-weight: 700; letter-spacing: .3em; text-align: center; text-transform: uppercase; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; border-radius: 12px; padding: 13px 18px; font-weight: 700; cursor: pointer;
+  background: var(--brand); color: var(--brand-ink); transition: opacity .15s, transform .05s;
+}
+.btn:active { transform: scale(.98); }
+.btn[disabled] { opacity: .4; cursor: not-allowed; }
+.btn.block { width: 100%; }
+.btn.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); }
+.btn.danger { background: var(--warn-soft); color: var(--warn); }
+.btn.sm { padding: 8px 12px; font-size: 14px; border-radius: 10px; }
+.stack > * + * { margin-top: 12px; }
+.err { color: var(--warn); font-size: 14px; min-height: 1.4em; margin: 8px 0 0; }
+.notes { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; }
+.notes li { padding-left: 18px; position: relative; }
+.notes li + li { margin-top: 6px; }
+.notes li::before { content: "•"; position: absolute; left: 4px; }
+.notice {
+  border-radius: 12px; padding: 14px 16px; background: var(--surface-2); color: var(--muted);
+  font-size: 15px;
+}
+
+/* 투표 용지 */
+.race { margin-bottom: 28px; }
+.race-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 4px 10px; }
+.race-head .hint { font-size: 13px; color: var(--muted); }
+.opts { display: grid; gap: 10px; }
+.opt { position: relative; display: block; cursor: pointer; }
+.opt input { position: absolute; opacity: 0; pointer-events: none; }
+.opt .box {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--surface); border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px;
+  transition: border-color .15s, background .15s;
+}
+.opt:hover .box { border-color: var(--bar-muted); }
+.opt input:checked + .box { border-color: var(--brand); background: var(--brand-soft); }
+.opt input:focus-visible + .box { outline: 3px solid var(--brand); outline-offset: 2px; }
+.num {
+  flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--surface-2); font-weight: 800; font-size: 18px;
+}
+.opt input:checked + .box .num { background: var(--brand); color: var(--brand-ink); }
+.who { flex: 1; min-width: 0; }
+.who b { display: block; font-size: 17px; }
+.who span { display: block; color: var(--muted); font-size: 14px; }
+.check {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line);
+  display: grid; place-items: center;
+}
+.opt input:checked + .box .check { border-color: var(--brand); background: var(--brand); }
+.opt input:checked + .box .check::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-ink); }
+.opt.skip .box { padding: 10px 16px; border-style: dashed; }
+.opt.skip .who b { font-size: 15px; font-weight: 600; color: var(--muted); }
+
+.bottom {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+}
+.bottom .in { max-width: 560px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
+.bottom .prog { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.bottom .btn { flex: 1; }
+
+/* 모달 */
+.modal {
+  position: fixed; inset: 0; background: rgba(10,14,25,.5); display: grid; place-items: center;
+  padding: 16px; z-index: 10;
+}
+.modal .card { width: 100%; max-width: 420px; margin: 0; }
+.sum { margin: 14px 0 18px; padding: 0; list-style: none; }
+.sum li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sum li:last-child { border-bottom: 0; }
+.sum li span { color: var(--muted); }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; }
+
+.done { text-align: center; padding: 40px 20px; }
+.done .big {
+  width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 16px; display: grid; place-items: center;
+  background: var(--ok-soft); color: var(--ok); font-size: 36px; font-weight: 800;
+}
+
+/* 관리자 */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.top .who-am-i { font-size: 13px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
+.stat .k { font-size: 13px; color: var(--muted); }
+.stat .v { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-top: 2px; }
+.stat .v small { font-size: 15px; font-weight: 600; color: var(--muted); }
+.meter { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+.meter i { display: block; height: 100%; background: var(--brand); border-radius: 99px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; }
+.pill::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.pill.on { color: var(--ok); }
+.pill.off { color: var(--muted); }
+.results { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.results .card { margin: 0; }
+.res-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.res-head span { font-size: 13px; color: var(--muted); }
+.bar-row + .bar-row { margin-top: 12px; }
+.bar-label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 5px; }
+.bar-label b { font-weight: 700; }
+.bar-label span { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { height: 12px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--bar); border-radius: 99px; transition: width .4s; }
+.bar-row.muted .bar i { background: var(--bar-muted); }
+.bar-row.muted .bar-label b { color: var(--muted); font-weight: 600; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; letter-spacing: .08em;
+  padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.code.used { color: var(--muted); background: var(--ok-soft); border-color: transparent; }
+.code.used::after { content: "사용됨"; font-family: Pretendard, system-ui, sans-serif; font-size: 11px; letter-spacing: 0; color: var(--ok); }
+.gen { display: flex; gap: 8px; align-items: center; }
+.gen .input { width: 80px; padding: 8px 10px; text-align: center; }
+.danger-zone { display: flex; gap: 10px; flex-wrap: wrap; }
+.tiny { font-size: 13px; color: var(--muted); }
+
+@media (max-width: 560px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .stats .stat:last-child { grid-column: 1 / -1; }
+  h1 { font-size: 23px; }
+}
+
+/* 인쇄용 코드 쪽지 */
+#print { display: none; }
+@media print {
+  body { background: #fff; }
+  body > *:not(#print) { display: none !important; }
+  #print { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .slip {
+    border: 1px dashed #999; padding: 14px 12px; text-align: center; color: #000;
+    break-inside: avoid; font-family: Pretendard, sans-serif;
+  }
+  .slip .t { font-size: 11px; }
+  .slip .c { font-family: Menlo, Consolas, monospace; font-size: 22px; font-weight: 800; letter-spacing: .15em; margin: 6px 0; }
+  .slip .u { font-size: 9px; word-break: break-all; }
+}
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<div id="app" class="wrap"></div>
+<div id="print"></div>
+
+<script type="module">
+const C = window.POLL_CONFIG;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0 O 1 I 제외
+const CODE_RE = /^[A-Z2-9]{6}$/;
+const normCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const app = $('#app');
+const IS_ADMIN = location.hash === '#admin';
+const DEMO = !String(C.firebaseConfig.apiKey || '').trim();
+const SITE_URL = location.origin + location.pathname;
+window.addEventListener('hashchange', () => location.reload());
+document.title = C.TITLE;
+
+if (DEMO) $('#banner').innerHTML = '<div class="demo">데모 모드예요. Firebase를 설정하기 전이라 응답이 이 브라우저에만 저장돼요.</div>';
+
+/* ---------------- 저장소 (Firebase / 데모) ---------------- */
+async function makeFirebase() {
+  const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const { initializeApp } = await import(V + 'firebase-app.js');
+  const { getDatabase, ref, get, set, update, onValue, serverTimestamp } = await import(V + 'firebase-database.js');
+  const fb = initializeApp(C.firebaseConfig);
+  const db = getDatabase(fb);
+  let auth = null, A = null;
+  const getA = async () => {
+    if (!A) A = await import(V + 'firebase-auth.js');
+    if (!auth) auth = A.getAuth(fb);
+    return auth;
+  };
+  return {
+    async isOpen() { return (await get(ref(db, 'settings/open'))).val() === true; },
+    async checkCode(code) {
+      const [c, v] = await Promise.all([get(ref(db, 'codes/' + code)), get(ref(db, 'votes/' + code))]);
+      if (c.val() !== true) return 'invalid';
+      return v.exists() ? 'used' : 'ok';
+    },
+    submit(code, ballot) { return set(ref(db, 'votes/' + code), { ...ballot, ts: serverTimestamp() }); },
+    async onAuth(cb) { const a = await getA(); A.onAuthStateChanged(a, u => cb(u ? u.email : null)); },
+    async login(email, pw) { const a = await getA(); return A.signInWithEmailAndPassword(a, email, pw); },
+    async logout() { const a = await getA(); return A.signOut(a); },
+    watch(cb, onErr) {
+      const st = { codes: {}, votes: {}, open: false, ready: 0 };
+      const fire = () => { if (st.ready >= 3) cb(st); };
+      const sub = (path, key) => {
+        let first = true;
+        return onValue(ref(db, path), s => {
+          st[key] = key === 'open' ? s.val() === true : (s.val() || {});
+          if (first) { first = false; st.ready++; }
+          fire();
+        }, onErr);
+      };
+      const offs = [sub('codes', 'codes'), sub('votes', 'votes'), sub('settings/open', 'open')];
+      return () => offs.forEach(f => f());
+    },
+    addCodes(list) { return update(ref(db, 'codes'), Object.fromEntries(list.map(c => [c, true]))); },
+    setOpen(v) { return set(ref(db, 'settings/open'), v); },
+    clearVotes() { return set(ref(db, 'votes'), null); },
+    clearCodes() { return set(ref(db, 'codes'), null); },
+  };
+}
+
+function makeDemo() {
+  const KEY = 'election-poll-demo';
+  let mem = { codes: {}, votes: {}, open: true };
+  const listeners = new Set();
+  const load = () => { try { const s = localStorage.getItem(KEY); if (s) mem = JSON.parse(s); } catch {} return mem; };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} listeners.forEach(f => f()); };
+  window.addEventListener('storage', e => { if (e.key === KEY) listeners.forEach(f => f()); });
+  let user = null, authCb = null;
+  try { user = sessionStorage.getItem(KEY + '-user'); } catch {}
+  const deny = () => Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' });
+  return {
+    async isOpen() { return load().open; },
+    async checkCode(code) { const d = load(); if (!d.codes[code]) return 'invalid'; return d.votes[code] ? 'used' : 'ok'; },
+    async submit(code, b) {
+      const d = load();
+      if (!d.open || !d.codes[code] || d.votes[code]) throw deny();
+      d.votes[code] = { ...b, ts: Date.now() }; save();
+    },
+    async onAuth(cb) { authCb = cb; cb(user); },
+    async login(email) {
+      user = email || 'demo';
+      try { sessionStorage.setItem(KEY + '-user', user); } catch {}
+      authCb?.(user);
+    },
+    async logout() { user = null; try { sessionStorage.removeItem(KEY + '-user'); } catch {} authCb?.(null); },
+    watch(cb) {
+      const f = () => { const d = load(); cb({ codes: { ...d.codes }, votes: { ...d.votes }, open: d.open }); };
+      listeners.add(f); f();
+      return () => listeners.delete(f);
+    },
+    async addCodes(list) { const d = load(); list.forEach(c => d.codes[c] = true); save(); },
+    async setOpen(v) { load().open = v; save(); },
+    async clearVotes() { load().votes = {}; save(); },
+    async clearCodes() { load().codes = {}; save(); },
+  };
+}
+
+let api;
+try {
+  api = DEMO ? makeDemo() : await makeFirebase();
+} catch (e) {
+  app.innerHTML = `<div class="card"><h2>연결하지 못했어요</h2><p class="sub">인터넷 연결을 확인하고 새로고침해 주세요.</p></div>`;
+  throw e;
+}
+
+/* ---------------- 공통 ---------------- */
+const choiceLabel = (race, val) => {
+  if (val === '0') return '아직 정하지 못했어요';
+  const c = race.candidates[Number(val) - 1];
+  return c ? `기호 ${val}번 ${c.name}` : '-';
+};
+
+/* ---------------- 학생 화면 ---------------- */
+async function startVoter() {
+  app.innerHTML = '<p class="sub" style="text-align:center;padding:40px">불러오는 중…</p>';
+  let open = false;
+  try { open = await api.isOpen(); } catch { open = false; }
+  renderIntro(open);
+}
+
+function renderIntro(open, presetErr = '') {
+  app.innerHTML = `
+    <header class="hero">
+      <span class="chip">익명 여론조사</span>
+      <h1>${esc(C.TITLE)}</h1>
+      <p class="sub">${esc(C.SUBTITLE)}</p>
+    </header>
+    <section class="card stack">
+      ${open ? `
+        <form id="codeForm" class="field" autocomplete="off">
+          <label for="code">받은 인증코드를 입력해 주세요</label>
+          <input id="code" class="input code-input" maxlength="8" inputmode="text" autocapitalize="characters"
+                 spellcheck="false" placeholder="ABC234" aria-describedby="codeErr">
+          <p id="codeErr" class="err" role="alert">${esc(presetErr)}</p>
+          <button class="btn block" id="go">시작하기</button>
+        </form>` : `
+        <div class="notice">지금은 응답을 받지 않고 있어요. 조사가 시작되면 다시 들어와 주세요.</div>`}
+    </section>
+    <ul class="notes">
+      <li>인증코드와 이름은 연결되지 않아서 누가 어떻게 응답했는지 아무도 알 수 없어요.</li>
+      <li>코드 하나로 한 번만 응답할 수 있고, 제출하면 바꿀 수 없어요.</li>
+      <li>이 조사는 실제 투표와 관계없는 참고용 여론조사예요.</li>
+    </ul>`;
+  if (!open) return;
+  const form = $('#codeForm'), input = $('#code'), err = $('#codeErr'), btn = $('#go');
+  input.addEventListener('input', () => { input.value = normCode(input.value).slice(0, 6); err.textContent = ''; });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const code = normCode(input.value);
+    if (!CODE_RE.test(code)) { err.textContent = '인증코드는 영어와 숫자 6자리예요.'; input.focus(); return; }
+    btn.disabled = true; btn.textContent = '확인 중…';
+    let st;
+    try { st = await api.checkCode(code); } catch { st = 'error'; }
+    btn.disabled = false; btn.textContent = '시작하기';
+    if (st === 'ok') return renderBallot(code);
+    err.textContent = {
+      invalid: '없는 코드예요. 다시 확인해 주세요.',
+      used: '이미 응답에 사용된 코드예요.',
+      error: '확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    }[st];
+    input.select();
+  });
+  input.focus();
+}
+
+function renderBallot(code) {
+  const ballot = {};
+  window.scrollTo(0, 0);
+  app.innerHTML = `
+    <header class="hero">
+      <span class="chip">코드 ${esc(code)}</span>
+      <h1>지지하는 후보를 골라 주세요</h1>
+      <p class="sub">세 부문 모두 하나씩 선택하면 제출할 수 있어요.</p>
+    </header>
+    ${C.races.map(r => `
+      <section class="race" aria-labelledby="h-${r.id}">
+        <div class="race-head"><h2 id="h-${r.id}">${esc(r.title)}</h2><span class="hint">1명 선택</span></div>
+        <div class="opts" role="radiogroup" aria-labelledby="h-${r.id}">
+          ${r.candidates.map((c, i) => `
+            <label class="opt">
+              <input type="radio" name="${r.id}" value="${i + 1}">
+              <span class="box">
+                <span class="num">${i + 1}</span>
+                <span class="who"><b>${esc(c.name)}</b>${c.pledge ? `<span>${esc(c.pledge)}</span>` : ''}</span>
+                <span class="check" aria-hidden="true"></span>
+              </span>
+            </label>`).join('')}
+          <label class="opt skip">
+            <input type="radio" name="${r.id}" value="0">
+            <span class="box"><span class="who"><b>아직 정하지 못했어요</b></span><span class="check" aria-hidden="true"></span></span>
+          </label>
+        </div>
+      </section>`).join('')}
+    <div class="bottom"><div class="in">
+      <span class="prog" id="prog">0 / ${C.races.length}</span>
+      <button class="btn" id="submit" disabled>제출하기</button>
+    </div></div>`;
+  const prog = $('#prog'), submit = $('#submit');
+  app.addEventListener('change', e => {
+    if (e.target.type !== 'radio') return;
+    ballot[e.target.name] = e.target.value;
+    const n = Object.keys(ballot).length;
+    prog.textContent = `${n} / ${C.races.length}`;
+    submit.disabled = n < C.races.length;
+  });
+  submit.addEventListener('click', () => confirmBallot(code, ballot));
+}
+
+function confirmBallot(code, ballot) {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="mt">
+      <h2 id="mt">이대로 제출할까요?</h2>
+      <ul class="sum">
+        ${C.races.map(r => `<li><span>${esc(r.title)}</span><b>${esc(choiceLabel(r, ballot[r.id]))}</b></li>`).join('')}
+      </ul>
+      <p class="tiny" style="margin:0 0 14px">제출하면 바꿀 수 없어요.</p>
+      <p class="err" id="mErr" role="alert"></p>
+      <div class="row">
+        <button class="btn ghost" id="mNo">다시 고르기</button>
+        <button class="btn" id="mYes">제출하기</button>
+      </div>
+    </div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  $('#mNo', m).onclick = close;
+  m.addEventListener('click', e => { if (e.target === m) close(); });
+  $('#mYes', m).focus();
+  $('#mYes', m).onclick = async () => {
+    const yes = $('#mYes', m);
+    yes.disabled = true; yes.textContent = '보내는 중…';
+    try {
+      await api.submit(code, Object.fromEntries(C.races.map(r => [r.id, ballot[r.id]])));
+      close(); renderDone();
+    } catch (e) {
+      let st = 'error', open = true;
+      try { [st, open] = await Promise.all([api.checkCode(code), api.isOpen()]); } catch {}
+      close();
+      if (!open) return renderIntro(false);
+      if (st === 'used') return renderIntro(true, '이미 응답에 사용된 코드예요.');
+      if (st === 'invalid') return renderIntro(true, '없는 코드예요. 다시 확인해 주세요.');
+      alert('제출하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    }
+  };
+}
+
+function renderDone() {
+  window.scrollTo(0, 0);
+  app.innerHTML = `
+    <section class="card done">
+      <div class="big" aria-hidden="true">✓</div>
+      <h1>응답해 줘서 고마워요!</h1>
+      <p class="sub">이제 이 창을 닫아도 돼요.<br>실제 선거일에도 꼭 투표해 주세요.</p>
+    </section>`;
+}
+
+/* ---------------- 관리자 화면 ---------------- */
+let stopWatch = null;
+function startAdmin() {
+  app.classList.add('wide');
+  app.innerHTML = '<p class="sub" style="text-align:center;padding:40px">불러오는 중…</p>';
+  api.onAuth(email => {
+    stopWatch?.(); stopWatch = null;
+    if (!email) return renderLogin();
+    if (!DEMO && email.toLowerCase() !== String(C.ADMIN_EMAIL).toLowerCase()) {
+      app.innerHTML = `<div class="card stack"><h2>관리자 계정이 아니에요</h2>
+        <p class="sub">${esc(email)} 계정으로는 결과를 볼 수 없어요.</p>
+        <button class="btn ghost" id="out">로그아웃</button></div>`;
+      $('#out').onclick = () => api.logout();
+      return;
+    }
+    renderDashboard(email);
+  });
+}
+
+function renderLogin() {
+  app.innerHTML = `
+    <header class="hero"><span class="chip">관리자</span><h1>${esc(C.TITLE)}</h1></header>
+    <form id="login" class="card stack" style="max-width:420px">
+      ${DEMO ? '<p class="notice">데모 모드에서는 아무 이메일과 비밀번호로 들어갈 수 있어요.</p>' : ''}
+      <div class="field"><label for="em">이메일</label><input id="em" type="email" class="input" autocomplete="username" required></div>
+      <div class="field"><label for="pw">비밀번호</label><input id="pw" type="password" class="input" autocomplete="current-password" ${DEMO ? '' : 'required'}></div>
+      <p class="err" id="lErr" role="alert"></p>
+      <button class="btn block">로그인</button>
+    </form>`;
+  $('#login').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('#lErr').textContent = '';
+    try { await api.login($('#em').value.trim(), $('#pw').value); }
+    catch (err) { $('#lErr').textContent = '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.'; }
+  });
+}
+
+function renderDashboard(email) {
+  app.innerHTML = `
+    <div class="top">
+      <div><span class="chip">관리자</span><h1 style="margin:8px 0 0">${esc(C.TITLE)}</h1></div>
+      <div style="text-align:right"><div class="who-am-i">${esc(email)}</div>
+        <button class="btn ghost sm" id="out" style="margin-top:6px">로그아웃</button></div>
+    </div>
+    <p class="err" id="dErr" role="alert"></p>
+    <div class="stats">
+      <div class="stat"><div class="k">응답</div><div class="v" id="sResp">-</div><div class="meter"><i id="sMeter" style="width:0"></i></div></div>
+      <div class="stat"><div class="k">발급한 코드</div><div class="v" id="sCodes">-</div></div>
+      <div class="stat"><div class="k">조사 상태</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px">
+          <span id="sOpen" class="pill off">-</span><button class="btn sm" id="toggle">-</button>
+        </div></div>
+    </div>
+    <div class="results" id="results"></div>
+    <section class="card">
+      <div class="sec-head">
+        <div><h2>인증코드</h2><p class="tiny" style="margin:2px 0 0">인쇄해서 잘라 접은 뒤, 학생들이 무작위로 하나씩 뽑게 하세요.</p></div>
+        <div class="gen">
+          <input id="genN" class="input" type="number" min="1" max="200" aria-label="만들 코드 개수">
+          <button class="btn sm" id="gen">개 만들기</button>
+          <button class="btn ghost sm" id="print">인쇄하기</button>
+        </div>
+      </div>
+      <div class="codes" id="codes"></div>
+    </section>
+    <section class="card">
+      <h2 style="margin-bottom:6px">초기화</h2>
+      <p class="tiny" style="margin:0 0 12px">연습용 응답을 지우거나 처음부터 다시 시작할 때만 쓰세요. 되돌릴 수 없어요.</p>
+      <div class="danger-zone">
+        <button class="btn danger sm" id="clrVotes">응답 모두 지우기</button>
+        <button class="btn danger sm" id="clrAll">코드와 응답 모두 지우기</button>
+      </div>
+    </section>`;
+  $('#out').onclick = () => api.logout();
+  let state = null;
+  const fail = e => { $('#dErr').textContent = '작업하지 못했어요: ' + (e?.code || e?.message || e); };
+
+  $('#toggle').onclick = () => state && api.setOpen(!state.open).catch(fail);
+  $('#gen').onclick = async () => {
+    if (!state) return;
+    const n = Math.max(1, Math.min(200, parseInt($('#genN').value, 10) || 0));
+    const have = new Set(Object.keys(state.codes));
+    const list = [];
+    const rnd = new Uint32Array(6);
+    while (list.length < n) {
+      crypto.getRandomValues(rnd);
+      const c = Array.from(rnd, x => ALPHABET[x % ALPHABET.length]).join('');
+      if (!have.has(c)) { have.add(c); list.push(c); }
+    }
+    await api.addCodes(list).catch(fail);
+  };
+  $('#print').onclick = () => {
+    if (!state) return;
+    const codes = Object.keys(state.codes).filter(c => !state.votes[c]).sort();
+    if (!codes.length) { alert('인쇄할 코드가 없어요. 먼저 코드를 만들어 주세요.'); return; }
+    $('#print').innerHTML = codes.map(c => `
+      <div class="slip"><div class="t">${esc(C.TITLE)}</div><div class="c">${c}</div>
+      <div class="u">${esc(SITE_URL)}<br>1번만 쓸 수 있어요</div></div>`).join('');
+    window.print();
+  };
+  $('#clrVotes').onclick = () => {
+    if (confirm('응답을 모두 지울까요? 코드는 남고, 모든 코드를 다시 쓸 수 있게 돼요.')) api.clearVotes().catch(fail);
+  };
+  $('#clrAll').onclick = async () => {
+    if (!confirm('코드와 응답을 모두 지울까요? 나눠 준 코드는 더 이상 쓸 수 없어요.')) return;
+    try { await api.clearVotes(); await api.clearCodes(); } catch (e) { fail(e); }
+  };
+
+  stopWatch = api.watch(st => { state = st; paint(st); }, e => {
+    $('#dErr').textContent = '데이터를 읽지 못했어요. database.rules.json 의 관리자 이메일을 확인해 주세요. (' + (e?.code || e) + ')';
+  });
+
+  function paint(st) {
+    const codes = Object.keys(st.codes).sort();
+    const votes = Object.values(st.votes);
+    const total = C.TOTAL_STUDENTS;
+    $('#sResp').innerHTML = `${votes.length}<small> / ${total}명</small>`;
+    $('#sMeter').style.width = Math.min(100, votes.length / total * 100) + '%';
+    $('#sCodes').innerHTML = `${codes.length}<small>개</small>`;
+    $('#sOpen').className = 'pill ' + (st.open ? 'on' : 'off');
+    $('#sOpen').textContent = st.open ? '받는 중' : '닫힘';
+    $('#toggle').textContent = st.open ? '닫기' : '열기';
+    $('#toggle').className = 'btn sm' + (st.open ? ' ghost' : '');
+    const genN = $('#genN');
+    if (document.activeElement !== genN) genN.value = Math.max(1, total - codes.length);
+
+    $('#results').innerHTML = C.races.map(r => {
+      const counts = {};
+      votes.forEach(v => { counts[v[r.id]] = (counts[v[r.id]] || 0) + 1; });
+      const n = votes.length;
+      const rows = [...r.candidates.map((c, i) => ({ key: String(i + 1), label: `${i + 1}. ${c.name}` })),
+                    { key: '0', label: '아직 못 정함', muted: true }];
+      return `<section class="card">
+        <div class="res-head"><h2>${esc(r.title)}</h2><span>${n}명 응답</span></div>
+        ${rows.map(row => {
+          const k = counts[row.key] || 0, p = n ? Math.round(k / n * 1000) / 10 : 0;
+          return `<div class="bar-row${row.muted ? ' muted' : ''}">
+            <div class="bar-label"><b>${esc(row.label)}</b><span>${k}명 · ${p}%</span></div>
+            <div class="bar"><i style="width:${p}%"></i></div></div>`;
+        }).join('')}
+      </section>`;
+    }).join('');
+
+    $('#codes').innerHTML = codes.length
+      ? codes.map(c => `<div class="code${st.votes[c] ? ' used' : ''}">${c}</div>`).join('')
+      : '<p class="tiny" style="margin:0">아직 만든 코드가 없어요. 위에서 학생 수만큼 만들어 주세요.</p>';
+  }
+}
+
+IS_ADMIN ? startAdmin() : startVoter();
+</script>
+</body>
+</html>

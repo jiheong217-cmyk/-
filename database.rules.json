@@ -1,0 +1,39 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "settings": {
+      ".read": true,
+      "open": {
+        ".write": "auth != null && auth.token.email == 'admin@example.com'",
+        ".validate": "newData.isBoolean()"
+      },
+      "$other": { ".validate": false }
+    },
+
+    "codes": {
+      ".read": "auth != null && auth.token.email == 'admin@example.com'",
+      ".write": "auth != null && auth.token.email == 'admin@example.com'",
+      "$code": {
+        ".read": true,
+        ".validate": "newData.val() == true && $code.matches(/^[A-Z2-9]{6}$/)"
+      }
+    },
+
+    "votes": {
+      ".read": "auth != null && auth.token.email == 'admin@example.com'",
+      ".write": "auth != null && auth.token.email == 'admin@example.com' && !newData.exists()",
+      "$code": {
+        ".read": true,
+        ".write": "!data.exists() && newData.exists() && root.child('codes').child($code).val() == true && root.child('settings').child('open').val() == true",
+        ".validate": "newData.hasChildren(['p', 'v', 'v2', 'ts'])",
+        "p":  { ".validate": "newData.isString() && newData.val().matches(/^[0-2]$/)" },
+        "v":  { ".validate": "newData.isString() && newData.val().matches(/^[0-2]$/)" },
+        "v2": { ".validate": "newData.isString() && newData.val().matches(/^[0-2]$/)" },
+        "ts": { ".validate": "newData.val() == now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
