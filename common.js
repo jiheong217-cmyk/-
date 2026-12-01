@@ -9,7 +9,7 @@ export const RACES = [
 export const NUMS = ['1', '2'];
 export const GRADES = ['1', '2', '3'];
 export const GENDERS = [{ id: 'm', label: '남학생' }, { id: 'f', label: '여학생' }];
-// 학번은 숫자만 남겨요 (예: '2-03-15' → '20315')
+// 학번은 숫자만 남겨요 (예: '1-1-14' → '1114', 1학년 1반 14번)
 export const normSid = s => String(s || '').replace(/\D/g, '');
 export const SID_RE = /^[0-9]{3,8}$/;
 export const genderLabel = id => GENDERS.find(x => x.id === id)?.label || '-';
