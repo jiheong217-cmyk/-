@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>관리자 · 철암중 선거관리위원회</title>
+<script src="config.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" class="wrap wide"></main>
+
+<script type="module">
+import { C, RACES, NUMS, GRADES, DEMO, $, esc, createApi, setupChrome, loadingHtml,
+         candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache } from './common.js';
+
+setupChrome('관리자');
+const app = $('#app');
+app.innerHTML = loadingHtml;
+const STUDENT_URL = new URL('./', location.href).href;
+
+let api;
+try { api = await createApi(); }
+catch (e) {
+  app.innerHTML = '<div class="card" style="margin-top:24px"><h2>연결하지 못했어요</h2><p class="sub">인터넷 연결을 확인하고 새로고침해 주세요.</p></div>';
+  throw e;
+}
+
+let stopWatch = null;
+api.onAuth(email => {
+  stopWatch?.(); stopWatch = null;
+  if (!email) return renderLogin();
+  if (!DEMO && email.toLowerCase() !== String(C.ADMIN_EMAIL).toLowerCase()) {
+    app.innerHTML = `<div class="card stack" style="margin-top:24px;max-width:440px"><h2>관리자 계정이 아니에요</h2>
+      <p class="sub">${esc(email)} 계정으로는 관리자 사이트를 쓸 수 없어요.</p>
+      <button class="btn ghost" id="out">로그아웃</button></div>`;
+    $('#out').onclick = () => api.logout();
+    return;
+  }
+  renderDashboard(email);
+});
+
+/* ---------------- 로그인 ---------------- */
+function renderLogin() {
+  app.innerHTML = `
+    <section class="hero"><span class="chip">관리자</span><h1>관리자 로그인</h1>
+      <p class="sub">${esc(C.TITLE)}</p></section>
+    <form id="login" class="card stack" style="max-width:440px">
+      ${DEMO ? '<p class="notice">데모 모드에서는 아무 이메일로 들어갈 수 있어요.</p>' : ''}
+      <div class="field"><label for="em">이메일</label><input id="em" type="email" class="input" autocomplete="username" required></div>
+      <div class="field"><label for="pw">비밀번호</label><input id="pw" type="password" class="input" autocomplete="current-password" ${DEMO ? '' : 'required'}></div>
+      <p class="err" id="lErr" role="alert"></p>
+      <button class="btn block">로그인</button>
+    </form>`;
+  $('#login').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('#lErr').textContent = '';
+    try { await api.login($('#em').value.trim(), $('#pw').value); }
+    catch { $('#lErr').textContent = '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.'; }
+  });
+}
+
+/* ---------------- 포스터 줄이기 ----------------
+   사진을 JPEG로 줄여서 데이터베이스에 바로 저장해요 (Firebase Storage 없이). */
+async function toPosterDataUrl(file) {
+  const LIMIT = DEMO ? 350_000 : 900_000;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => {
+      const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url;
+    });
+    let max = DEMO ? 900 : 1400, q = 0.85, out = '';
+    for (let t = 0; t < 7; t++) {
+      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * s));
+      cv.height = Math.max(1, Math.round(img.naturalHeight * s));
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      out = cv.toDataURL('image/jpeg', q);
+      if (out.length <= LIMIT) return out;
+      max = Math.round(max * 0.8); q = Math.max(0.6, q - 0.07);
+    }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ---------------- 대시보드 ---------------- */
+function pct(k, n) { return n ? Math.round(k / n * 1000) / 10 : 0; }
+
+function renderDashboard(email) {
+  app.innerHTML = `
+    <div class="top">
+      <div><span class="chip">관리자</span><h1>여론조사 관리</h1></div>
+      <div class="me">${esc(email)}<br><button class="btn ghost sm" id="out" style="margin-top:6px">로그아웃</button></div>
+    </div>
+    <p class="err" id="dErr" role="alert"></p>
+    <div id="over"></div>
+    <div class="stats">
+      <div class="stat"><div class="k">전체 응답</div><div class="v" id="sResp">-</div><div class="meter"><i id="sMeter" style="width:0"></i></div></div>
+      <div class="stat"><div class="k">학년별 응답</div><div class="gl" id="sGrades">-</div></div>
+      <div class="stat"><div class="k">조사 상태</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">
+          <span id="sOpen" class="pill off">-</span><button class="btn sm" id="toggle">-</button>
+        </div></div>
+    </div>
+
+    <h2 class="sec-title">여론조사 결과</h2>
+    <div class="results" id="results"></div>
+
+    <h2 class="sec-title">후보 관리</h2>
+    <p class="tiny" style="margin:-6px 4px 14px">이름, 공약, 포스터를 바꾸면 학생 사이트에 바로 반영돼요. 포스터는 자동으로 크기를 줄여서 올려요.</p>
+    <div class="editors" id="editors"></div>
+
+    <h2 class="sec-title">학생 사이트</h2>
+    <section class="card">
+      <p class="sub" style="margin:0">이 주소를 학생들에게 알려 주세요.</p>
+      <div class="share">
+        <input class="input" id="url" readonly value="${esc(STUDENT_URL)}" aria-label="학생 사이트 주소">
+        <button class="btn sm" id="copy">복사</button>
+        <a class="btn ghost sm" href="${esc(STUDENT_URL)}" target="_blank" rel="noopener">열기</a>
+      </div>
+    </section>
+
+    <h2 class="sec-title">초기화</h2>
+    <section class="card">
+      <p class="tiny" style="margin:0 0 12px">연습해 본 응답을 지울 때만 쓰세요. 되돌릴 수 없어요. 지우면 모든 기기에서 다시 응답할 수 있게 돼요. 후보 정보와 포스터는 남아요.</p>
+      <div class="danger-zone"><button class="btn danger sm" id="clrVotes">응답 모두 지우기</button></div>
+    </section>`;
+
+  let state = null, built = false;
+  const fail = e => { $('#dErr').textContent = '작업하지 못했어요: ' + (e?.code || e?.message || e); };
+  $('#out').onclick = () => api.logout();
+  $('#toggle').onclick = () => state && api.setOpen(!state.open).catch(fail);
+  $('#copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(STUDENT_URL); } catch { $('#url').select(); document.execCommand('copy'); }
+    $('#copy').textContent = '복사됨';
+    setTimeout(() => { $('#copy').textContent = '복사'; }, 1500);
+  };
+  $('#clrVotes').onclick = () => { if (confirm('응답을 모두 지울까요? 되돌릴 수 없어요.')) api.clearVotes().catch(fail); };
+
+  stopWatch = api.watch(st => { state = st; paint(st); }, e => {
+    $('#dErr').textContent = '데이터를 읽지 못했어요. database.rules.json 의 관리자 이메일을 확인해 주세요. (' + (e?.code || e) + ')';
+  });
+
+  function paint(st) {
+    setPosterCache(st.posters);
+    if (!built) { buildEditors(st.candidates); built = true; }
+    const votes = Object.values(st.votes);
+    const n = votes.length, total = C.TOTAL_STUDENTS;
+
+    $('#sResp').innerHTML = `${n}<small> / ${total}명 · ${pct(n, total)}%</small>`;
+    $('#sMeter').style.width = Math.min(100, pct(n, total)) + '%';
+    $('#sGrades').innerHTML = GRADES.map(g => `<span>${g}학년 <b>${votes.filter(v => v.g === g).length}</b></span>`).join('');
+    $('#sOpen').className = 'pill ' + (st.open ? 'on' : 'off');
+    $('#sOpen').textContent = st.open ? '응답 받는 중' : '닫힘';
+    $('#toggle').textContent = st.open ? '닫기' : '열기';
+    $('#toggle').className = 'btn sm' + (st.open ? ' ghost' : '');
+    $('#over').innerHTML = n > total
+      ? `<div class="notice warn">응답이 학생 수(${total}명)보다 ${n - total}개 많아요. 누군가 다른 기기나 브라우저로 여러 번 응답했을 수 있어요.</div>` : '';
+
+    $('#results').innerHTML = RACES.map(r => {
+      const cnt = k => votes.filter(v => v[r.id] === k).length;
+      const c1 = cnt('1'), c2 = cnt('2'), rn = c1 + c2;
+      const lead = c1 === c2 ? null : (c1 > c2 ? '1' : '2');
+      const names = Object.fromEntries(NUMS.map(k => [k, candName(st.candidates, r.id, k)]));
+      return `<section class="card">
+        <div class="res-head"><h2>${esc(r.title)}</h2><span>${rn}명 응답</span></div>
+        ${NUMS.map(k => {
+          const c = k === '1' ? c1 : c2, p = pct(c, rn);
+          return `<div class="cand-row k${k}">
+            ${posterSlot(r.id, k, `${r.title} 기호 ${k}번 ${names[k]}`, 'thumb', `<span class="num">${k}</span>`)}
+            <div class="info">
+              <div class="line"><span class="nm">${k}. ${esc(names[k])}${lead === k ? '<span class="lead">1위</span>' : ''}</span><span class="pct">${p}%</span></div>
+              <div class="bar"><i style="width:${p}%"></i></div>
+              <div class="cnt">${c}명</div>
+            </div></div>`;
+        }).join('')}
+        <div class="by-grade">
+          <div class="t">학년별 비율</div>
+          ${GRADES.map(g => {
+            const gv = votes.filter(v => v.g === g);
+            const a = gv.filter(v => v[r.id] === '1').length, b = gv.filter(v => v[r.id] === '2').length, gn = a + b;
+            const pa = pct(a, gn), pb = pct(b, gn);
+            return `<div class="g-row"><span class="lab">${g}학년 · ${gn}명</span><div class="split">${gn
+              ? `<i class="s1" style="width:${pa}%" title="기호 1번 ${a}명">${pa >= 15 ? Math.round(pa) + '%' : ''}</i><i class="s2" style="width:${pb}%" title="기호 2번 ${b}명">${pb >= 15 ? Math.round(pb) + '%' : ''}</i>`
+              : '<span class="none">응답 없음</span>'}</div></div>`;
+          }).join('')}
+          <div class="legend"><span class="l1">1. ${esc(names['1'])}</span><span class="l2">2. ${esc(names['2'])}</span></div>
+        </div>
+      </section>`;
+    }).join('');
+
+    fillPosters(st.posters);
+    document.querySelectorAll('.editor').forEach(ed => {
+      const has = !!st.posters[posterId(ed.dataset.race, ed.dataset.n)];
+      $('.rm', ed).disabled = !has || ed.dataset.busy === '1';
+      $('.up', ed).textContent = has ? '포스터 바꾸기' : '포스터 올리기';
+    });
+  }
+
+  function buildEditors(cands) {
+    $('#editors').innerHTML = RACES.map(r => `
+      <section class="card editor-race">
+        <h3>${esc(r.title)}</h3>
+        <div class="editor-pair">
+          ${NUMS.map(n => `
+            <div class="editor" data-race="${r.id}" data-n="${n}">
+              <span class="no" style="margin-bottom:6px">기호 ${n}번</span>
+              ${posterSlot(r.id, n, `${r.title} 기호 ${n}번`, '', '<span>포스터 없음</span>')}
+              <div class="btns">
+                <button class="btn sm up" type="button">포스터 올리기</button>
+                <button class="btn ghost sm rm" type="button">지우기</button>
+                <input type="file" accept="image/*" hidden>
+              </div>
+              <div class="field"><label>이름</label><input class="input nm" maxlength="20" value="${esc(cands?.[r.id]?.[n]?.name || '')}" placeholder="후보 이름"></div>
+              <div class="field"><label>한 줄 공약</label><input class="input pl" maxlength="60" value="${esc(candPledge(cands, r.id, n))}" placeholder="선택"></div>
+              <div class="save-row"><button class="btn ghost sm sv" type="button">저장</button></div>
+              <p class="msg" aria-live="polite"></p>
+            </div>`).join('')}
+        </div>
+      </section>`).join('');
+
+    document.querySelectorAll('.editor').forEach(ed => {
+      const race = ed.dataset.race, n = ed.dataset.n, id = posterId(race, n);
+      const file = $('input[type=file]', ed), msg = $('.msg', ed), sv = $('.sv', ed);
+      const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('bad', !!bad); };
+      const busy = on => { ed.dataset.busy = on ? '1' : ''; $('.up', ed).disabled = on; if (on) $('.rm', ed).disabled = true; };
+
+      $('.up', ed).onclick = () => file.click();
+      file.onchange = async () => {
+        const f = file.files[0]; file.value = '';
+        if (!f) return;
+        busy(true); say('사진을 줄이는 중…');
+        try {
+          const data = await toPosterDataUrl(f);
+          say('올리는 중…');
+          await api.setPoster(id, data);
+          say(`포스터를 올렸어요 (${Math.round(data.length * 0.75 / 1024)}KB)`);
+        } catch (e) {
+          say(e?.type === 'error' ? '이 사진은 열 수 없어요. JPG나 PNG로 올려 주세요.'
+            : e?.code === 'QUOTA' ? '데모 모드 저장 공간이 부족해요. 작은 사진으로 해 보세요.'
+            : '올리지 못했어요: ' + (e?.code || e?.message || e), true);
+        }
+        busy(false);
+        $('.rm', ed).disabled = !state?.posters?.[id];
+      };
+      $('.rm', ed).onclick = async () => {
+        if (!confirm('이 포스터를 지울까요?')) return;
+        try { await api.setPoster(id, null); say('포스터를 지웠어요'); }
+        catch (e) { say('지우지 못했어요: ' + (e?.code || e?.message || e), true); }
+      };
+      ed.querySelectorAll('.nm, .pl').forEach(i => i.oninput = () => { sv.classList.remove('ghost'); say(''); });
+      sv.onclick = async () => {
+        sv.disabled = true;
+        try {
+          await api.saveCandidate(race, n, { name: $('.nm', ed).value.trim(), pledge: $('.pl', ed).value.trim() });
+          sv.classList.add('ghost'); say('저장했어요');
+        } catch (e) { say('저장하지 못했어요: ' + (e?.code || e?.message || e), true); }
+        sv.disabled = false;
+      };
+    });
+  }
+}
+</script>
+</body>
+</html>
