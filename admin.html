@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201r"></script>
-<script src="vendor/qrcode.js?v=20261201r"></script>
+<script src="config.js?v=20261201s"></script>
+<script src="vendor/qrcode.js?v=20261201s"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201r">
+<link rel="stylesheet" href="style.css?v=20261201s">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201r'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201s'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -280,7 +280,7 @@ function openPresentation(st, now, opts = {}) {
     <div class="pz-top"><span class="pz-brand">${esc(C.SITE_NAME)}</span>
       ${practice ? '<span class="pz-practice">연습 화면 · 가짜 데이터</span>' : ''}
       <span class="pz-tools">
-        <button type="button" class="pz-btn" data-act="sound" title="소리 (M)">🔊</button>
+        <button type="button" class="pz-btn" data-act="sound" title="소리 (M)">소리 켬</button>
         <button type="button" class="pz-btn" data-act="fs" title="전체 화면 (F)">⛶</button>
         <button type="button" class="pz-btn" data-act="close" title="닫기 (Esc)">✕</button></span></div>
     <div class="pz-body" aria-live="polite"></div>
@@ -292,7 +292,7 @@ function openPresentation(st, now, opts = {}) {
   Sfx.unlock();
   const body = $('.pz-body', stage), dots = $('.pz-dots', stage), conf = $('.pz-confetti', stage), cd = $('.pz-cd', stage);
   const soundBtn = $('[data-act="sound"]', stage);
-  const setSound = v => { Sfx.on = v; soundBtn.textContent = v ? '🔊' : '🔇'; };
+  const setSound = v => { Sfx.on = v; soundBtn.textContent = v ? '소리 켬' : '소리 끔'; };
 
   const name = (r, k) => candName(st.candidates, r.id, k);
   const photo = (r, k) => st.posters?.[posterId(r.id, k)]
@@ -355,8 +355,8 @@ function openPresentation(st, now, opts = {}) {
             ${on ? `<div class="pz-cnt">${pr.c ? pr.c[k] : 0}명</div>` : ''}
           </div>`;
         }).join('<div class="pz-vs">VS</div>')}</div>
-        ${on ? duel(pr, reduce ? undefined : 50) + `<div class="pz-verdict">${verdict(pr)}</div>${pr.state === 'close' || pr.state === 'tie' ? '<div class="pz-hot">🔥 초접전! 🔥</div>' : ''}`
-             : '<div class="pz-verdict pz-wait">🙋 누가 앞섰을까요? 손을 들어 예상해 보세요!</div>'}
+        ${on ? duel(pr, reduce ? undefined : 50) + `<div class="pz-verdict">${verdict(pr)}</div>${pr.state === 'close' || pr.state === 'tie' ? '<div class="pz-hot">초접전</div>' : ''}`
+             : '<div class="pz-verdict pz-wait">누가 앞섰을까요? 결과를 예상해 보세요.</div>'}
       </div>`;
     }
     if (sl.kind === 'summary') return `<div class="pz-summary">
@@ -381,7 +381,7 @@ function openPresentation(st, now, opts = {}) {
         <li>${moe ? `오차범위(±${r1(moe)}%p) 안의 차이는 <b>접전</b>이라 누가 앞선다고 단정할 수 없어요.` : '마음은 투표 날까지 바뀔 수 있어요.'}</li>
         <li>여론조사와 실제 투표 결과가 어떻게 다른지, 선거가 끝난 뒤 함께 분석해 봐요.</li>
       </ul>
-      <div class="pz-cta">실제 선거에서도 꼭 투표해요! 🗳️</div></div>`;
+      <div class="pz-cta">실제 선거에서도 꼭 투표해 주세요.</div></div>`;
   }
 
   function countUp(el, dur) {
@@ -741,7 +741,7 @@ function renderDashboard(email) {
     <section class="card">
       <div class="pub-row">
         <div><span id="pState" class="pill off">가려짐</span><p class="tiny" id="pInfo" style="margin:4px 0 0"></p></div>
-        <div class="row-btns"><button class="btn sm" id="pOn">결과 열기</button><button class="btn sm present-btn" id="present" type="button">▶ 발표 모드</button><button class="btn ghost sm" id="practice" type="button" title="가짜 데이터로 발표 연습">🎬 연습</button><button class="btn ghost sm" id="pOff">다시 가리기</button></div>
+        <div class="row-btns"><button class="btn sm" id="pOn">결과 열기</button><button class="btn sm present-btn" id="present" type="button">발표 모드</button><button class="btn ghost sm" id="practice" type="button" title="가짜 데이터로 발표 연습">발표 연습</button><button class="btn ghost sm" id="pOff">다시 가리기</button></div>
       </div>
       <p class="tiny" style="margin:12px 0 0"><b>결과는 실제 투표가 끝난 뒤에 열어 주세요.</b> 학생들에게 약속한 대로 관리자와 선거관리위원회도 투표 전에는 결과를 확인하지 않아요. 그 전까지는 득표 결과가 가려지고, 응답 인원만 위에서 볼 수 있어요.
         <b>결과를 열면 여론조사가 끝나요.</b> 더 이상 응답을 받지 않고, 학생 화면에는 '여론조사가 끝났어요'가 보여요. 다시 가리면 결과 보고서·CSV도 잠겨요.</p>
