@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201w"></script>
-<script src="vendor/qrcode.js?v=20261201w"></script>
+<script src="config.js?v=20261201y"></script>
+<script src="vendor/qrcode.js?v=20261201y"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201w">
+<link rel="stylesheet" href="style.css?v=20261201y">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201w'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201y'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -276,7 +276,11 @@ function openPresentation(st, now, opts = {}) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const slides = [{ kind: 'intro' }, { kind: 'facts' }];
   RACES.forEach((r, i) => slides.push({ kind: 'race', r, i, phase: 0 }, { kind: 'race', r, i, phase: 1 }));
-  slides.push({ kind: 'summary' }, { kind: 'end' });
+  const actual = practice ? practiceActual(votes, N) : st.actual;
+  const cmp = compareRows(votes, actual, st.candidates, N);
+  slides.push({ kind: 'summary' });
+  if (cmp.length) slides.push({ kind: 'compare' });
+  slides.push({ kind: 'end' });
   let cur = 0, busy = false, timers = [];
   const later = (ms, f) => timers.push(setTimeout(f, ms));
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
@@ -367,6 +371,23 @@ function openPresentation(st, now, opts = {}) {
              : '<div class="pz-verdict pz-wait">누가 앞섰을까요? 결과를 예상해 보세요.</div>'}
       </div>`;
     }
+    if (sl.kind === 'compare') {
+      const hits = cmp.filter(x => x.c.hit).length, avg = cmp.reduce((s, x) => s + x.c.err, 0) / cmp.length;
+      return `<div class="pz-compare">
+        <div class="pz-eyebrow">여론조사 vs 실제 투표</div>
+        <h2 class="pz-h2">${cmp.length}개 부문 중 <span class="pz-gold">${hits}개</span> 예측 적중</h2>
+        ${cmp.map(({ r, names, c }, i) => `<div class="pz-crow" style="animation-delay:${0.1 + i * 0.2}s">
+          <div class="pz-srace">${esc(r.title)}</div>
+          <div class="pz-cwrap">
+            <div class="pz-caxis"><span class="pz-cband" style="left:${Math.max(0, c.pr.p[1] - (c.pr.moe || 0))}%;width:${Math.min(100, c.pr.p[1] + (c.pr.moe || 0)) - Math.max(0, c.pr.p[1] - (c.pr.moe || 0))}%"></span>
+              <span class="pz-cmid"></span><span class="pz-cdot poll" style="left:${c.pr.p[1]}%"></span>
+              <span class="pz-cdot act" style="left:${c.pr.p[1]}%" data-to="${c.ap[1]}"></span></div>
+            <div class="pz-cends"><span>${esc(names[2])}</span><span>여론조사 ${r1(c.pr.p[1])}% → 실제 ${r1(c.ap[1])}%</span><span>${esc(names[1])}</span></div>
+          </div>
+          <div class="pz-sv"><span class="pz-tag ${c.hit ? 'clear' : 'close'}">${c.hit ? '적중' : '빗나감'}</span></div>
+        </div>`).join('')}
+        <p class="pz-note">○ 여론조사 (띠: 오차범위) · ◆ 실제 투표 · 기호 1번 득표율 기준 · 평균 차이 ${r1(avg)}%p</p></div>`;
+    }
     if (sl.kind === 'summary') return `<div class="pz-summary">
       <div class="pz-eyebrow">한눈에 보기</div><h2 class="pz-h2">여론조사 결과 요약</h2>
       ${RACES.map((r, i) => {
@@ -435,6 +456,10 @@ function openPresentation(st, now, opts = {}) {
     body.innerHTML = `<div class="pz-slide">${slideHtml(sl)}</div>`;
     dots.innerHTML = slides.map((_, k) => `<i class="${k === cur ? 'on' : k < cur ? 'past' : ''}"></i>`).join('');
     if (sl.kind === 'race' && sl.phase === 1) reveal(sl);
+    if (sl.kind === 'compare') { // 실제 결과 표시가 여론조사 위치에서 실제 위치로 미끄러져 가요
+      later(reduce ? 0 : 700, () => { body.querySelectorAll('.pz-cdot.act').forEach(d => { d.style.left = d.dataset.to + '%'; }); if (!reduce) Sfx.whoosh(); });
+      later(reduce ? 0 : 2000, () => { stage.classList.add('pz-shown'); if (!reduce) Sfx.tada(); });
+    }
     else if (sl.kind === 'race' && reduce === false) Sfx.pop();
   }
   // 3·2·1 카운트다운 + 북소리
@@ -481,6 +506,88 @@ function openPresentation(st, now, opts = {}) {
     if (e.clientX < innerWidth * 0.25) prev(); else next(); // 왼쪽 1/4 를 누르면 이전
   });
   show(0);
+}
+
+/* ---------------- 여론조사 vs 실제 투표 ----------------
+   actual = { p: { 1: 득표, 2: 득표, invalid: 무효표 }, v: {...}, v2: {...} } */
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + r1(Math.abs(v));
+function compareRace(votes, race, act, N) {
+  const pr = predict(votes, race, N);
+  const a1 = Math.max(0, +act?.[1] || 0), a2 = Math.max(0, +act?.[2] || 0), at = a1 + a2;
+  if (!at || !pr.p) return null;
+  const ap = { 1: a1 / at * 100, 2: a2 / at * 100 };
+  const aLead = a1 === a2 ? null : (a1 > a2 ? '1' : '2');
+  const hit = pr.lead ? pr.lead === aLead : !aLead; // 동률 예측은 실제도 동률이어야 적중
+  const err = Math.abs(pr.p[1] - ap[1]);
+  const within = pr.moe === 0 ? err === 0 : err <= pr.moe;
+  return { pr, ap, a1, a2, at, invalid: Math.max(0, +act?.invalid || 0), aLead, hit, err, within };
+}
+function compareRows(votes, actual, cands, N) {
+  return RACES.map(r => ({ r, names: { 1: candName(cands, r.id, '1'), 2: candName(cands, r.id, '2') }, c: compareRace(votes, r.id, actual?.[r.id], N) }))
+    .filter(x => x.c);
+}
+// 기호 1번 득표율 한 줄 위에 여론조사(○, 오차범위 띠)와 실제 결과(◆)를 함께 그려요
+function cmpAxis(c, names) {
+  const p1 = c.pr.p[1], a1 = c.ap[1], m = c.pr.moe || 0, lo = Math.max(0, p1 - m), hi = Math.min(100, p1 + m);
+  return `<div class="cmp-axis" role="img" aria-label="기호 1번 득표율: 여론조사 ${r1(p1)}%, 실제 ${r1(a1)}%">
+      <span class="cmp-band" style="left:${lo}%;width:${hi - lo}%"></span><span class="cmp-mid"></span>
+      <span class="cmp-dot poll" style="left:${p1}%" data-tip="여론조사 ${r1(p1)}% (오차범위 ±${r1(m)}%p)"></span>
+      <span class="cmp-dot act" style="left:${a1}%" data-tip="실제 투표 ${r1(a1)}%"></span>
+    </div>
+    <div class="cmp-ends"><span>2. ${esc(names[2])} 우세</span><span>50%</span><span>1. ${esc(names[1])} 우세</span></div>`;
+}
+const CMP_WHY = [
+  ['응답하지 않은 학생', '여론조사에 참여하지 않은 학생의 선택은 반영되지 않았어요.'],
+  ['마음의 변화', '조사 뒤 토론회나 선거운동을 보고 생각이 바뀌었을 수 있어요.'],
+  ['표본 오차', '응답 수가 적을수록 실제 결과와 차이가 커질 수 있어요.'],
+  ['응답의 솔직함', '여론조사에서는 실제 마음과 다르게 응답했을 수 있어요.'],
+  ['무효표·기권', '실제 투표의 무효표나 기권은 여론조사에 나타나지 않아요.'],
+];
+function compareHtml(votes, actual, cands, N) {
+  const rows = compareRows(votes, actual, cands, N);
+  if (!rows.length) return '';
+  const hits = rows.filter(x => x.c.hit).length, within = rows.filter(x => x.c.within).length;
+  const avg = rows.reduce((s, x) => s + x.c.err, 0) / rows.length;
+  const voters = Math.max(...rows.map(x => x.c.at + x.c.invalid));
+  const KO = ['가', '나', '다', '라', '마'];
+  return `<section class="card compare">
+    <div class="pd-head"><h2>여론조사 vs 실제 투표</h2><span class="tiny">○ 여론조사 (띠: 오차범위) · ◆ 실제 투표</span></div>
+    <div class="cmp-kpis">
+      <div><b>${hits} / ${rows.length}</b><span>1위 예측 적중</span></div>
+      <div><b>${r1(avg)}%p</b><span>평균 차이 (기호 1번 득표율)</span></div>
+      <div><b>${within} / ${rows.length}</b><span>실제 결과가 오차범위 안</span></div>
+      <div><b>${pct(votes.length, N)}% → ${pct(voters, N)}%</b><span>여론조사 참여율 → 실제 투표율</span></div>
+    </div>
+    ${rows.map(({ r, names, c }) => {
+      const nm = k => k ? `${k}. ${names[k]}` : '동률';
+      return `<div class="cmp-race">
+        <div class="cmp-head"><h3>${esc(r.title)}</h3><span class="pd-tag ${c.hit ? 'clear' : 'close'}">${c.hit ? '예측 적중' : '예측 빗나감'}</span></div>
+        <div class="tbl-wrap"><table class="tbl cmp-tbl"><thead><tr><th scope="col">후보</th><th scope="col">여론조사</th><th scope="col">실제 투표</th><th scope="col">차이</th></tr></thead><tbody>
+          ${NUMS.map(k => `<tr><th scope="row">${k}. ${esc(names[k])}${c.aLead === k ? ' <span class="lead">당선</span>' : ''}</th>
+            <td>${r1(c.pr.p[k])}% <small>(${c.pr.c[k]}명)</small></td><td>${r1(c.ap[k])}% <small>(${k === '1' ? c.a1 : c.a2}표)</small></td>
+            <td>${sgn(c.ap[k] - c.pr.p[k])}%p</td></tr>`).join('')}
+        </tbody></table></div>
+        ${cmpAxis(c, names)}
+        <p class="cmp-note">예측 1위 <b>${esc(nm(c.pr.lead))}</b> → 실제 1위 <b>${esc(nm(c.aLead))}</b>.
+          기호 1번 득표율 차이 ${r1(c.err)}%p로, 여론조사 오차범위(±${r1(c.pr.moe || 0)}%p) <b>${c.within ? '안' : '밖'}</b>이에요.${c.invalid ? ` 무효표 ${c.invalid}표.` : ''}</p>
+      </div>`;
+    }).join('')}
+    <div class="cmp-why"><h3>여론조사와 실제 결과가 다른 이유 (함께 생각해 봐요)</h3>
+      <ol class="pp-list">${CMP_WHY.map(([t, d], i) => `<li><span class="pp-k">${KO[i]}.</span><span><b>${t}:</b> ${d}</span></li>`).join('')}</ol></div>
+  </section>`;
+}
+// 발표 연습용 가짜 실제 결과: 여론조사 결과 근처에서 조금씩 흔들어요 (가끔 역전)
+function practiceActual(votes, N) {
+  const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const voters = Math.round(N * (0.85 + Math.random() * 0.1)), out = {};
+  RACES.forEach(r => {
+    const pr = predict(votes, r.id, N), p1 = pr.p ? pr.p[1] : 50;
+    const s1 = Math.min(85, Math.max(15, p1 + gauss() * 3.5));
+    const invalid = Math.floor(Math.random() * Math.max(2, voters * 0.015));
+    const valid = voters - invalid, a1 = Math.round(valid * s1 / 100);
+    out[r.id] = { 1: a1, 2: valid - a1, invalid };
+  });
+  return out;
 }
 
 function cautionsHtml(votes, settings) {
@@ -666,6 +773,7 @@ function reportHtml(st, now) {
         ${viewTable(r, names, votes)}
       </section>`;
     }).join('')}
+    ${st.actual ? `<div class="pr-compare">${compareHtml(votes, st.actual, st.candidates, C.TOTAL_STUDENTS)}</div>` : ''}
     <section class="pr-foot"><h2>여론조사 결과를 볼 때 주의할 점</h2>
       <ul>${cautionItems(votes, st.settings).map(t => `<li>${t}</li>`).join('')}</ul></section>
   </div>`;
@@ -766,7 +874,20 @@ function renderDashboard(email) {
     </div>
     <p class="privacy" id="fInfo"></p>
     <div class="results" id="results"></div>
+    <div id="compare"></div>
     <div id="cautions"></div>
+
+    <h2 class="sec-title">실제 투표 결과 입력</h2>
+    <section class="card" id="actualCard">
+      <p class="tiny" style="margin:0 0 12px">선거가 끝난 뒤 부문별 실제 득표수를 넣으면 여론조사 결과와 비교할 수 있어요. 비교 결과는 '여론조사 결과'를 연 뒤에 위에 나타나요.</p>
+      <div class="act-grid">${RACES.map(r => `<div class="act-race"><h3>${esc(r.title)}</h3>
+        ${NUMS.map(k => `<label class="act-row"><span class="act-name" data-r="${r.id}" data-k="${k}">기호 ${k}번</span>
+          <input type="number" min="0" max="100000" inputmode="numeric" class="input act-in" data-r="${r.id}" data-k="${k}" placeholder="득표수"><span>표</span></label>`).join('')}
+        <label class="act-row"><span>무효표 (선택)</span><input type="number" min="0" max="100000" inputmode="numeric" class="input act-in" data-r="${r.id}" data-k="invalid" placeholder="0"><span>표</span></label>
+      </div>`).join('')}</div>
+      <div class="row-btns" style="margin-top:12px"><button class="btn sm" id="actSave" type="button">실제 결과 저장</button><button class="btn ghost sm" id="actClear" type="button">지우기</button></div>
+      <p class="msg" id="actMsg" aria-live="polite"></p>
+    </section>
 
     <h2 class="sec-title">후보 관리</h2>
     <p class="tiny" style="margin:-6px 4px 14px">이름, 공약, 포스터를 바꾸면 학생 사이트에 바로 반영돼요. 포스터는 자동으로 크기를 줄여서 올려요.</p>
@@ -856,10 +977,10 @@ function renderDashboard(email) {
   $('#prPoster').onclick = () => printNow(posterHtml(STUDENT_URL, state?.settings), 'poster');
   $('#prSlips').onclick = () => printNow(slipsHtml(STUDENT_URL, state?.settings), 'slips');
   // 결과가 담긴 보고서와 CSV도 결과를 연 뒤에만 쓸 수 있어요.
-  $('#prReport').onclick = () => state?.reveal && printNow(reportHtml(state, api.now()), 'report');
+  $('#prReport').onclick = () => state?.reveal && printNow(reportHtml({ ...state, actual: state.actual || localActual() }, api.now()), 'report');
   $('#csv').onclick = () => state?.reveal && downloadCsv(state);
   $('#exportCands').onclick = () => state && exportCandidates(state);
-  $('#present').onclick = () => state?.reveal && openPresentation(state, api.now());
+  $('#present').onclick = () => state?.reveal && openPresentation({ ...state, actual: state.actual || localActual() }, api.now());
   $('#practice').onclick = () => state && openPresentation(state, api.now(), { practice: true });
 
   // 조사 기간
@@ -897,6 +1018,38 @@ function renderDashboard(email) {
     $('#copy').textContent = '복사됨';
     setTimeout(() => { $('#copy').textContent = '복사'; }, 1500);
   };
+  // 실제 투표 결과: Firebase 에 저장하고, 규칙이 아직 없으면 이 기기에만 저장해요
+  const LOCAL_ACT = 'cheoram-poll-actual-local';
+  const localActual = () => { try { return JSON.parse(localStorage.getItem(LOCAL_ACT) || 'null'); } catch { return null; } };
+  const aMsg = (t, bad) => { $('#actMsg').textContent = t; $('#actMsg').classList.toggle('bad', !!bad); };
+  let actFilled = false;
+  $('#actSave').onclick = async () => {
+    const obj = {};
+    for (const r of RACES) {
+      const g = k => { const v = $(`.act-in[data-r="${r.id}"][data-k="${k}"]`).value.trim(); return v === '' ? null : Math.floor(+v); };
+      const a = g('1'), b = g('2'), inv = g('invalid');
+      if (a === null && b === null) continue;
+      if ([a, b].some(x => x === null || !(x >= 0)) || (inv !== null && !(inv >= 0))) return aMsg(`${r.title}: 두 후보의 득표수를 0 이상의 숫자로 넣어 주세요.`, true);
+      if (a + b === 0) return aMsg(`${r.title}: 득표수가 모두 0이에요.`, true);
+      obj[r.id] = { 1: a, 2: b, ...(inv ? { invalid: inv } : {}) };
+    }
+    if (!Object.keys(obj).length) return aMsg('한 부문 이상 득표수를 넣어 주세요.', true);
+    try { await api.setActual(obj); try { localStorage.removeItem(LOCAL_ACT); } catch {} aMsg('저장했어요.'); }
+    catch (e) {
+      if (!/permission/i.test(String(e?.code || e?.message || e))) return aMsg('저장하지 못했어요: ' + (e?.code || e?.message || e), true);
+      try { localStorage.setItem(LOCAL_ACT, JSON.stringify(obj)); } catch {}
+      aMsg('이 기기에만 저장했어요. 실제 결과 칸이 들어간 새 Firebase 규칙을 붙여 넣으면 모든 기기에서 볼 수 있어요.');
+      if (state) paint(state);
+    }
+  };
+  $('#actClear').onclick = async () => {
+    if (!confirm('입력한 실제 투표 결과를 지울까요?')) return;
+    document.querySelectorAll('.act-in').forEach(i => { i.value = ''; });
+    try { localStorage.removeItem(LOCAL_ACT); } catch {}
+    try { await api.setActual(null); } catch {}
+    aMsg('지웠어요.'); if (state) paint(state);
+  };
+
   // 학번 인증
   // 권한 오류면 새 규칙(학번 명단 부분)을 아직 안 붙여 넣은 거예요.
   const denyMsg = e => /permission/i.test(String(e?.code || e?.message || e))
@@ -949,6 +1102,7 @@ function renderDashboard(email) {
     $('#fInfo').hidden = locked;
     $('#predict').innerHTML = locked ? '' : predictHtml(Object.values(state.votes), state.candidates);
     $('#cautions').innerHTML = locked ? '' : cautionsHtml(Object.values(state.votes), state.settings);
+    $('#compare').innerHTML = locked ? '' : compareHtml(Object.values(state.votes), state.actual || localActual(), state.candidates, C.TOTAL_STUDENTS);
     if (locked) {
       $('#results').className = 'results single';
       $('#results').innerHTML = `<section class="card locked">
@@ -1011,6 +1165,11 @@ function renderDashboard(email) {
     $('#sGrades').innerHTML = GRADES.map(g => `<span>${g}학년 <b>${votes.filter(v => v.g === g).length}</b></span>`).join('');
     $('#sGenders').innerHTML = GENDERS.map(x => `<span>${x.label.replace('학생', '')} <b>${votes.filter(v => v.s === x.id).length}</b></span>`).join('');
     paintStatus(st);
+    // 실제 투표 결과 입력칸
+    const act = st.actual || localActual();
+    document.querySelectorAll('.act-name').forEach(el => { el.textContent = `${el.dataset.k}. ${candName(st.candidates, el.dataset.r, el.dataset.k)}`; });
+    if (!actFilled && act) { document.querySelectorAll('.act-in').forEach(i => { const v = act?.[i.dataset.r]?.[i.dataset.k]; if (v !== undefined && v !== null) i.value = v; }); actFilled = true; }
+
     // 학번 인증 상태
     const R = Object.keys(st.roster || {}).length, Uu = Object.keys(st.used || {}).length, idOn = !!st.settings.requireId;
     $('#idState').className = 'pill ' + (idOn ? 'on' : 'off');

@@ -1184,3 +1184,54 @@ textarea.roster { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mo
 [data-theme="school"] .present-btn { color: #fff; }
 [data-theme="school"] .present-btn[disabled] { color: var(--muted); }
 .stat .pill { white-space: nowrap; }
+
+/* ---------- 여론조사 vs 실제 투표 (관리자) ---------- */
+.compare { margin-top: 16px; padding: 22px; }
+.cmp-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.cmp-kpis div { background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.cmp-kpis b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cmp-kpis span { font-size: 12px; color: var(--muted); }
+.cmp-race { padding: 16px 0; border-top: 1px solid var(--line); }
+.cmp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cmp-head h3 { font-size: 16px; }
+.cmp-tbl td, .cmp-tbl th { text-align: right; }
+.cmp-tbl th:first-child, .cmp-tbl tbody th { text-align: left; }
+.cmp-axis { position: relative; height: 26px; margin: 16px 8px 4px; }
+.cmp-axis::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--line-strong); }
+.cmp-band { position: absolute; top: 5px; height: 16px; background: var(--brand-soft); border: 1px dashed var(--brand); border-radius: 3px; }
+.cmp-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--muted); opacity: .6; }
+.cmp-dot { position: absolute; top: 13px; transform: translate(-50%, -50%); }
+.cmp-dot.poll { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 3px solid var(--brand); }
+.cmp-dot.act { width: 14px; height: 14px; background: var(--c2); transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 0 2px var(--surface); }
+.cmp-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 0 2px; }
+.cmp-note { font-size: 13px; color: var(--muted); margin: 8px 0 0; line-height: 1.6; }
+.cmp-note b { color: var(--text); }
+.cmp-why { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.cmp-why h3 { font-size: 15px; margin-bottom: 8px; }
+.act-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.act-race { background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px 14px; }
+.act-race h3 { font-size: 15px; margin-bottom: 8px; }
+.act-row { display: grid; grid-template-columns: 1fr 96px 1.4em; gap: 8px; align-items: center; font-size: 14px; }
+.act-row + .act-row { margin-top: 6px; }
+.act-row .input { padding: 8px 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.act-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .cmp-kpis { grid-template-columns: 1fr 1fr; } }
+.pr-compare .compare { border: 0; padding: 0; margin-top: 6mm; break-inside: avoid; }
+.pr-compare .cmp-why { display: none; }
+
+/* ---------- 여론조사 vs 실제 투표 (발표 모드) ---------- */
+.pz-gold { color: var(--pz-gold); }
+.pz-crow { display: grid; grid-template-columns: minmax(90px, 1fr) 5fr minmax(70px, .8fr); gap: 2.4vmin; align-items: center; padding: 2.6vmin 0; border-top: 1px solid rgba(255, 255, 255, .12); animation: pzIn .6s cubic-bezier(.2, .7, .2, 1) both; }
+.pz-cwrap { display: flex; flex-direction: column; gap: 1vmin; }
+.pz-caxis { position: relative; height: 4.4vmin; min-height: 26px; }
+.pz-caxis::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: rgba(255, 255, 255, .25); border-radius: 3px; }
+.pz-cband { position: absolute; top: 15%; bottom: 15%; background: rgba(111, 140, 255, .22); border: 1px dashed rgba(183, 198, 255, .8); border-radius: 4px; }
+.pz-cmid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, .7); }
+.pz-cdot { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.pz-cdot.poll { width: 2.6vmin; height: 2.6vmin; min-width: 16px; min-height: 16px; border-radius: 50%; border: 4px solid #b7c6ff; background: #121b4d; }
+.pz-cdot.act { width: 2.6vmin; height: 2.6vmin; min-width: 16px; min-height: 16px; background: var(--pz-gold); transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 24px rgba(244, 193, 82, .8); transition: left 1.2s cubic-bezier(.2, .8, .2, 1); }
+.pz-cends { display: flex; justify-content: space-between; font-size: clamp(12px, 2vmin, 20px); opacity: .8; }
+.pz-cends span:nth-child(2) { font-weight: 800; opacity: 1; }
+.pz-compare .pz-tag { opacity: 0; transition: opacity .4s; }
+.pz-shown .pz-compare .pz-tag { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .pz-cdot.act { transition: none; } .pz-compare .pz-tag { opacity: 1; } }

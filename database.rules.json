@@ -36,6 +36,16 @@
         "at": { ".validate": "newData.val() == now" },
         "$other": { ".validate": false }
       },
+      "actual": {
+        ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
+        "$race": {
+          ".validate": "$race.matches(/^(p|v|v2)$/) && newData.hasChildren(['1', '2'])",
+          "1": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+          "2": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+          "invalid": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+          "$other": { ".validate": false }
+        }
+      },
       "$other": { ".validate": false }
     },
 

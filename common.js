@@ -235,19 +235,19 @@ async function makeFirebase() {
     login: (email, pw) => A.signInWithEmailAndPassword(auth, email, pw),
     logout: () => A.signOut(auth),
     watch(cb, onErr) {
-      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', reveal: 'admin/reveal', roster: 'roster', used: 'used' };
-      const keys = Object.keys(paths), st = {}, OPTIONAL = ['roster', 'used'];
+      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', reveal: 'admin/reveal', roster: 'roster', used: 'used', actual: 'admin/actual' };
+      const keys = Object.keys(paths), st = {}, OPTIONAL = ['roster', 'used', 'actual'];
       let ready = 0;
       const offs = keys.map(k => {
         let first = true;
         return D.onValue(r(paths[k]), s => {
-          st[k] = k === 'reveal' ? s.val() : (s.val() || {});
+          st[k] = (k === 'reveal' || k === 'actual') ? s.val() : (s.val() || {}); // 없으면 null 로 두는 값들
           if (first) { first = false; ready++; }
           if (ready === keys.length) cb({ ...st });
         }, e => {
           // 학번 명단(roster)·참여 기록(used)은 새 규칙이 있어야 읽을 수 있어요.
           // 규칙을 아직 안 바꿨으면 빈 값으로 두고 나머지 화면은 그대로 써요.
-          if (OPTIONAL.includes(k)) { st[k] = {}; if (first) { first = false; ready++; } if (ready === keys.length) cb({ ...st }); return; }
+          if (OPTIONAL.includes(k)) { st[k] = k === 'actual' ? null : {}; if (first) { first = false; ready++; } if (ready === keys.length) cb({ ...st }); return; }
           onErr(e);
         });
       });
@@ -256,6 +256,7 @@ async function makeFirebase() {
     setOpen: v => D.set(r('settings/open'), v),
     setSchedule: (start, end) => D.update(r('settings'), { start: start || null, end: end || null }),
     setReveal: on => D.set(r('admin/reveal'), on ? { at: D.serverTimestamp() } : null),
+    setActual: obj => D.set(r('admin/actual'), obj || null), // 실제 투표 결과 (관리자만)
     setDone: on => D.set(r('settings/done'), on ? true : null),
     clearVotes: () => D.update(D.ref(db), { votes: null, used: null }),
     saveRoster: list => D.set(r('roster'), list.length ? Object.fromEntries(list.map(s => [s, true])) : null),
@@ -267,7 +268,7 @@ async function makeFirebase() {
 
 function makeDemo() {
   const KEY = 'cheoram-poll-demo';
-  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, reveal: null, roster: {}, used: {} };
+  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, reveal: null, roster: {}, used: {}, actual: null };
   const listeners = new Set();
   const load = () => {
     try {
@@ -314,7 +315,7 @@ function makeDemo() {
     },
     async logout() { user = null; try { sessionStorage.removeItem(KEY + '-user'); } catch {} authCb?.(null); },
     watch(cb) {
-      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, reveal: d.reveal, roster: { ...(d.roster || {}) }, used: { ...(d.used || {}) } }); };
+      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, reveal: d.reveal, roster: { ...(d.roster || {}) }, used: { ...(d.used || {}) }, actual: d.actual || null }); };
       listeners.add(f); f();
       return () => listeners.delete(f);
     },
@@ -326,6 +327,7 @@ function makeDemo() {
       save();
     },
     async setReveal(on) { load().reveal = on ? { at: Date.now() } : null; save(); },
+    async setActual(obj) { load().actual = obj || null; save(); },
     async setDone(on) { const s = load().settings; if (on) s.done = true; else delete s.done; save(); },
     async clearVotes() { const d = load(); d.votes = {}; d.used = {}; save(); },
     async saveRoster(list) { load().roster = Object.fromEntries(list.map(s => [s, true])); save(); },
