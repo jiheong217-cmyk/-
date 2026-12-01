@@ -440,3 +440,12 @@ h3 { font-size: 16px; margin: 0; }
 .pr .tbl th, .pr .tbl td { padding: 1.2mm 2mm; border-color: #ccc; }
 .pr .tbl-wrap { overflow: visible; margin: 0; }
 .pr-foot { font-size: 9pt; color: #444; margin-top: 8mm; border-top: 1px solid #ccc; padding-top: 3mm; }
+
+/* 공개 전 결과 가림 */
+.results.single { display: block; }
+.locked { text-align: center; padding: 36px 20px; color: var(--muted); }
+.locked svg { color: var(--muted); }
+.locked h3 { color: var(--text); font-size: 18px; margin: 10px 0 6px; }
+.locked p { margin: 0; }
+.locked b { color: var(--text); }
+.controls[hidden], .privacy[hidden] { display: none; }
