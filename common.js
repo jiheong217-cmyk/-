@@ -8,6 +8,8 @@ export const RACES = [
 ];
 export const NUMS = ['1', '2'];
 export const GRADES = ['1', '2', '3'];
+export const GENDERS = [{ id: 'm', label: '남학생' }, { id: 'f', label: '여학생' }];
+export const genderLabel = id => GENDERS.find(x => x.id === id)?.label || '-';
 export const DEMO = !String(C.firebaseConfig.apiKey || '').trim();
 
 export const $ = (s, el = document) => el.querySelector(s);

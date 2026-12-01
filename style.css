@@ -152,6 +152,8 @@ h3 { font-size: 16px; margin: 0; }
   font-size: 40px; font-weight: 800; line-height: 1.1; box-shadow: var(--shadow); transition: border-color .15s, background .15s;
 }
 .grade-btn small { font-size: 16px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+.grades.two { grid-template-columns: 1fr 1fr; }
+.grade-btn.word { aspect-ratio: 4 / 3; font-size: 26px; }
 .grade-btn:hover, .grade-btn:focus-visible { border-color: var(--brand); background: var(--brand-soft); outline: none; }
 
 /* 투표 용지 */
@@ -214,12 +216,13 @@ h3 { font-size: 16px; margin: 0; }
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 24px 0 20px; flex-wrap: wrap; }
 .top h1 { margin: 8px 0 0; }
 .top .me { text-align: right; font-size: 13px; color: var(--muted); }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 8px; }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
 .stat .k { font-size: 13px; color: var(--muted); }
 .stat .v { font-size: 28px; font-weight: 800; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .stat .v small { font-size: 15px; font-weight: 600; color: var(--muted); }
-.stat .gl { display: flex; gap: 14px; margin-top: 8px; font-size: 15px; }
+.stat .gl { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 8px; font-size: 14px; }
+.stat .gl span { white-space: nowrap; }
 .stat .gl b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .meter { height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
 .meter i { display: block; height: 100%; background: var(--brand); border-radius: 99px; }
@@ -251,7 +254,8 @@ h3 { font-size: 16px; margin: 0; }
 .k2 .bar i { background: var(--c2); }
 .by-grade { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .by-grade .t { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
-.g-row { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: center; font-size: 13px; }
+.by-grade + .by-grade { margin-top: 14px; }
+.g-row { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; font-size: 13px; }
 .g-row + .g-row { margin-top: 8px; }
 .g-row .lab { color: var(--muted); white-space: nowrap; }
 .split { display: flex; height: 24px; border-radius: 7px; overflow: hidden; background: var(--surface-2); }
@@ -288,7 +292,6 @@ h3 { font-size: 16px; margin: 0; }
 
 @media (max-width: 640px) {
   .stats { grid-template-columns: 1fr 1fr; }
-  .stats .stat:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 480px) {
   h1 { font-size: 24px; }

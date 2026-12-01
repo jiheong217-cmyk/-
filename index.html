@@ -12,7 +12,7 @@
 <main id="app" class="wrap"></main>
 
 <script type="module">
-import { C, RACES, NUMS, GRADES, $, esc, createApi, setupChrome, loadingHtml,
+import { C, RACES, NUMS, GRADES, GENDERS, genderLabel, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterSlot, fillPosters } from './common.js';
 
 setupChrome();
@@ -43,7 +43,7 @@ function renderIntro(open, failed) {
     <section class="hero">
       <span class="chip">익명 여론조사</span>
       <h1>${esc(C.TITLE)}</h1>
-      <p class="sub">학년을 고른 뒤 회장, 부회장, 2학년 부회장 후보를 한 명씩 골라 주세요.</p>
+      <p class="sub">학년과 성별을 고른 뒤 회장, 부회장, 2학년 부회장 후보를 한 명씩 골라 주세요.</p>
     </section>
     <section class="card stack">
       ${failed ? '<div class="notice">연결하지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.</div>'
@@ -79,7 +79,7 @@ function renderGrade() {
   window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="hero">
-      <span class="chip">1 / 2단계</span>
+      <span class="chip">1 / 3단계</span>
       <h1>몇 학년인가요?</h1>
       <p class="sub">학년별 결과를 살펴보는 데만 쓰여요.</p>
     </section>
@@ -87,17 +87,34 @@ function renderGrade() {
       ${GRADES.map(g => `<button class="grade-btn" data-g="${g}">${g}<small>학년</small></button>`).join('')}
     </div>
     <button class="link-btn" id="back" style="margin-top:16px">← 처음으로</button>`;
-  app.querySelectorAll('.grade-btn').forEach(b => b.onclick = () => renderBallot(b.dataset.g));
+  app.querySelectorAll('.grade-btn').forEach(b => b.onclick = () => renderGender(b.dataset.g));
   $('#back').onclick = () => renderIntro(true, false);
 }
 
-/* 3. 후보 선택 */
-function renderBallot(g) {
-  const ballot = { g };
+/* 3. 성별 선택 */
+function renderGender(g) {
   window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="hero">
-      <span class="chip">2 / 2단계 · ${g}학년</span>
+      <span class="chip">2 / 3단계 · ${g}학년</span>
+      <h1>성별을 골라 주세요</h1>
+      <p class="sub">성별에 따른 결과를 살펴보는 데만 쓰여요.</p>
+    </section>
+    <div class="grades two">
+      ${GENDERS.map(x => `<button class="grade-btn word" data-s="${x.id}">${x.label}</button>`).join('')}
+    </div>
+    <button class="link-btn" id="back" style="margin-top:16px">← 학년 다시 고르기</button>`;
+  app.querySelectorAll('.grade-btn').forEach(b => b.onclick = () => renderBallot(g, b.dataset.s));
+  $('#back').onclick = renderGrade;
+}
+
+/* 4. 후보 선택 */
+function renderBallot(g, s) {
+  const ballot = { g, s };
+  window.scrollTo(0, 0);
+  app.innerHTML = `
+    <section class="hero">
+      <span class="chip">3 / 3단계 · ${g}학년 · ${genderLabel(s)}</span>
       <h1>지지하는 후보를 골라 주세요</h1>
       <p class="sub">세 부문에서 한 명씩 고르면 제출할 수 있어요. 사진을 누르면 포스터를 크게 볼 수 있어요.</p>
     </section>
@@ -118,7 +135,7 @@ function renderBallot(g) {
           }).join('')}
         </div>
       </section>`).join('')}
-    <button class="link-btn" id="back">← 학년 다시 고르기</button>
+    <button class="link-btn" id="back">← 성별 다시 고르기</button>
     <div class="bottom"><div class="in">
       <span class="prog" id="prog">0 / ${RACES.length}</span>
       <button class="btn" id="submit" disabled>제출하기</button>
@@ -130,7 +147,7 @@ function renderBallot(g) {
     prog.textContent = `${n} / ${RACES.length}`;
     submit.disabled = n < RACES.length;
   });
-  $('#back').onclick = renderGrade;
+  $('#back').onclick = () => renderGender(g);
   submit.onclick = () => confirmBallot(ballot);
 }
 
@@ -141,7 +158,7 @@ function confirmBallot(ballot) {
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="mt">
       <h2 id="mt">이대로 제출할까요?</h2>
       <ul class="sum">
-        <li><span>학년</span><b>${ballot.g}학년</b></li>
+        <li><span>학년 · 성별</span><b>${ballot.g}학년 · ${genderLabel(ballot.s)}</b></li>
         ${RACES.map(r => `<li><span>${esc(r.title)}</span><b>기호 ${ballot[r.id]}번 ${esc(candName(cands, r.id, ballot[r.id]))}</b></li>`).join('')}
       </ul>
       <p class="tiny" style="margin:0 0 14px">제출하면 바꿀 수 없어요.</p>
@@ -159,7 +176,7 @@ function confirmBallot(ballot) {
   yes.onclick = async () => {
     yes.disabled = true; yes.textContent = '보내는 중…';
     try {
-      await api.submit({ g: ballot.g, ...Object.fromEntries(RACES.map(r => [r.id, ballot[r.id]])) });
+      await api.submit({ g: ballot.g, s: ballot.s, ...Object.fromEntries(RACES.map(r => [r.id, ballot[r.id]])) });
       close(); renderDone(false);
     } catch {
       let open = true, voted = false;
@@ -172,7 +189,7 @@ function confirmBallot(ballot) {
   };
 }
 
-/* 4. 끝 */
+/* 5. 끝 */
 function renderDone(already) {
   window.scrollTo(0, 0);
   app.innerHTML = `

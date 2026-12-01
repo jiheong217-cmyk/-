@@ -40,8 +40,9 @@
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
         ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists() && root.child('settings').child('open').val() == true",
-        ".validate": "newData.hasChildren(['g', 'p', 'v', 'v2', 'ts'])",
+        ".validate": "newData.hasChildren(['g', 's', 'p', 'v', 'v2', 'ts'])",
         "g":  { ".validate": "newData.isString() && newData.val().matches(/^[1-3]$/)" },
+        "s":  { ".validate": "newData.isString() && newData.val().matches(/^[mf]$/)" },
         "p":  { ".validate": "newData.isString() && newData.val().matches(/^[12]$/)" },
         "v":  { ".validate": "newData.isString() && newData.val().matches(/^[12]$/)" },
         "v2": { ".validate": "newData.isString() && newData.val().matches(/^[12]$/)" },

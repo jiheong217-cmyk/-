@@ -13,7 +13,7 @@
 <main id="app" class="wrap wide"></main>
 
 <script type="module">
-import { C, RACES, NUMS, GRADES, DEMO, $, esc, createApi, setupChrome, loadingHtml,
+import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache } from './common.js';
 
 setupChrome('관리자');
@@ -91,6 +91,18 @@ async function toPosterDataUrl(file) {
 /* ---------------- 대시보드 ---------------- */
 function pct(k, n) { return n ? Math.round(k / n * 1000) / 10 : 0; }
 
+// 집단(학년, 성별)마다 기호 1번 : 2번 비율을 한 줄 막대로 그려요.
+function splitBlock(title, race, votes, groups) {
+  return `<div class="by-grade"><div class="t">${title}</div>${groups.map(gr => {
+    const gv = votes.filter(gr.test);
+    const a = gv.filter(v => v[race] === '1').length, b = gv.filter(v => v[race] === '2').length, gn = a + b;
+    const pa = pct(a, gn), pb = pct(b, gn);
+    return `<div class="g-row"><span class="lab">${gr.label} · ${gn}명</span><div class="split">${gn
+      ? `<i class="s1" style="width:${pa}%" title="기호 1번 ${a}명">${pa >= 15 ? Math.round(pa) + '%' : ''}</i><i class="s2" style="width:${pb}%" title="기호 2번 ${b}명">${pb >= 15 ? Math.round(pb) + '%' : ''}</i>`
+      : '<span class="none">응답 없음</span>'}</div></div>`;
+  }).join('')}</div>`;
+}
+
 function renderDashboard(email) {
   app.innerHTML = `
     <div class="top">
@@ -102,6 +114,7 @@ function renderDashboard(email) {
     <div class="stats">
       <div class="stat"><div class="k">전체 응답</div><div class="v" id="sResp">-</div><div class="meter"><i id="sMeter" style="width:0"></i></div></div>
       <div class="stat"><div class="k">학년별 응답</div><div class="gl" id="sGrades">-</div></div>
+      <div class="stat"><div class="k">성별 응답</div><div class="gl" id="sGenders">-</div></div>
       <div class="stat"><div class="k">조사 상태</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">
           <span id="sOpen" class="pill off">-</span><button class="btn sm" id="toggle">-</button>
@@ -155,6 +168,7 @@ function renderDashboard(email) {
     $('#sResp').innerHTML = `${n}<small> / ${total}명 · ${pct(n, total)}%</small>`;
     $('#sMeter').style.width = Math.min(100, pct(n, total)) + '%';
     $('#sGrades').innerHTML = GRADES.map(g => `<span>${g}학년 <b>${votes.filter(v => v.g === g).length}</b></span>`).join('');
+    $('#sGenders').innerHTML = GENDERS.map(x => `<span>${x.label.replace('학생', '')} <b>${votes.filter(v => v.s === x.id).length}</b></span>`).join('');
     $('#sOpen').className = 'pill ' + (st.open ? 'on' : 'off');
     $('#sOpen').textContent = st.open ? '응답 받는 중' : '닫힘';
     $('#toggle').textContent = st.open ? '닫기' : '열기';
@@ -179,18 +193,9 @@ function renderDashboard(email) {
               <div class="cnt">${c}명</div>
             </div></div>`;
         }).join('')}
-        <div class="by-grade">
-          <div class="t">학년별 비율</div>
-          ${GRADES.map(g => {
-            const gv = votes.filter(v => v.g === g);
-            const a = gv.filter(v => v[r.id] === '1').length, b = gv.filter(v => v[r.id] === '2').length, gn = a + b;
-            const pa = pct(a, gn), pb = pct(b, gn);
-            return `<div class="g-row"><span class="lab">${g}학년 · ${gn}명</span><div class="split">${gn
-              ? `<i class="s1" style="width:${pa}%" title="기호 1번 ${a}명">${pa >= 15 ? Math.round(pa) + '%' : ''}</i><i class="s2" style="width:${pb}%" title="기호 2번 ${b}명">${pb >= 15 ? Math.round(pb) + '%' : ''}</i>`
-              : '<span class="none">응답 없음</span>'}</div></div>`;
-          }).join('')}
-          <div class="legend"><span class="l1">1. ${esc(names['1'])}</span><span class="l2">2. ${esc(names['2'])}</span></div>
-        </div>
+        ${splitBlock('학년별 비율', r.id, votes, GRADES.map(g => ({ label: `${g}학년`, test: v => v.g === g })))}
+        ${splitBlock('성별 비율', r.id, votes, GENDERS.map(x => ({ label: x.label, test: v => v.s === x.id })))}
+        <div class="legend"><span class="l1">1. ${esc(names['1'])}</span><span class="l2">2. ${esc(names['2'])}</span></div>
       </section>`;
     }).join('');
 
