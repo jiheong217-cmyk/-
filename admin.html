@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201u"></script>
-<script src="vendor/qrcode.js?v=20261201u"></script>
+<script src="config.js?v=20261201v"></script>
+<script src="vendor/qrcode.js?v=20261201v"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201u">
+<link rel="stylesheet" href="style.css?v=20261201v">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201u'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201v'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -162,9 +162,9 @@ function marginOfError(n, N) {
   return 1.96 * Math.sqrt(0.25 / n) * Math.sqrt((N - n) / (N - 1)) * 100; // %p
 }
 const r1 = x => Math.round(x * 10) / 10;
-function predict(votes, race) {
+function predict(votes, race, N = C.TOTAL_STUDENTS) {
   const { c, n, lead } = tally(votes, race);
-  const moe = marginOfError(n, C.TOTAL_STUDENTS);
+  const moe = marginOfError(n, N);
   if (!n) return { n, state: 'none', label: '응답 없음' };
   const p = { 1: c[1] / n * 100, 2: c[2] / n * 100 }, gap = Math.abs(p[1] - p[2]);
   if (!lead) return { n, c, p, gap, moe, state: 'tie', label: '동률' };
@@ -248,22 +248,28 @@ const Sfx = (() => {
   };
 })();
 
+// 발표 연습용 가짜 응답: 누를 때마다 결과가 달라져요 (50명 응답, 전체 60명 가정)
+const PRACTICE_N = 50, PRACTICE_TOTAL = 60;
 function practiceVotes() {
-  // 연습용 가짜 응답 24개: 회장은 우세(16:8), 부회장은 접전(13:11), 2학년 부회장은 동률(12:12)
-  let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const d = new Date(); d.setHours(9, 0, 0, 0);
+  const rnd = Math.random;
+  // 부문마다 '우세 / 접전 / 동률에 가까움' 중 하나를 무작위로 골라 기호 1번 지지율을 정해요
+  const share = () => { const t = rnd(); return t < 0.45 ? 0.62 + rnd() * 0.2 : t < 0.85 ? 0.47 + rnd() * 0.08 : 0.5; };
+  const flip = p => (rnd() < 0.5 ? p : 1 - p); // 1번·2번 중 누가 앞설지도 무작위
+  const quota = Object.fromEntries(RACES.map(r => [r.id, Math.round(flip(share()) * PRACTICE_N)]));
+  const order = Object.fromEntries(RACES.map(r => [r.id, Array.from({ length: PRACTICE_N }, (_, i) => i).sort(() => rnd() - 0.5)]));
+  const d = new Date(); d.setHours(8, 40, 0, 0);
   const out = {};
-  for (let i = 0; i < 24; i++) out['x' + i] = {
-    g: String(1 + (i % 3)), s: rnd() < 0.5 ? 'm' : 'f',
-    p: i < 16 ? '1' : '2', v: i < 13 ? '1' : '2', v2: i % 2 ? '1' : '2',
-    ts: d.getTime() + Math.floor(rnd() * 6 * 3600e3),
-  };
+  for (let i = 0; i < PRACTICE_N; i++) {
+    const v = { g: String(1 + Math.floor(rnd() * 3)), s: rnd() < 0.5 ? 'm' : 'f', ts: d.getTime() + Math.floor(rnd() * 6.5 * 3600e3) };
+    RACES.forEach(r => { v[r.id] = order[r.id].indexOf(i) < quota[r.id] ? '1' : '2'; });
+    out['x' + i] = v;
+  }
   return out;
 }
 
 function openPresentation(st, now, opts = {}) {
   const practice = !!opts.practice;
-  const votes = Object.values(practice ? practiceVotes() : st.votes), n = votes.length, N = C.TOTAL_STUDENTS;
+  const votes = Object.values(practice ? practiceVotes() : st.votes), n = votes.length, N = practice ? PRACTICE_TOTAL : C.TOTAL_STUDENTS;
   const moe = marginOfError(n, N);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const slides = [{ kind: 'intro' }, { kind: 'facts' }];
@@ -278,7 +284,7 @@ function openPresentation(st, now, opts = {}) {
   stage.setAttribute('role', 'dialog'); stage.setAttribute('aria-modal', 'true'); stage.setAttribute('aria-label', '여론조사 결과 발표');
   stage.innerHTML = `
     <div class="pz-top"><span class="pz-brand">${esc(C.SITE_NAME)}</span>
-      ${practice ? '<span class="pz-practice">연습 화면 · 가짜 데이터</span>' : ''}
+      ${practice ? `<span class="pz-practice">연습 화면 · 가짜 데이터 (${PRACTICE_N}명 응답, 전체 ${PRACTICE_TOTAL}명 가정)</span>` : ''}
       <span class="pz-tools">
         <button type="button" class="pz-btn" data-act="sound" title="소리 (M)">소리 켬</button>
         <button type="button" class="pz-btn" data-act="fs" title="전체 화면 (F)">⛶</button>
@@ -342,7 +348,7 @@ function openPresentation(st, now, opts = {}) {
       <p class="pz-note">실제 투표와 관계없는 참고용 여론조사예요</p></div>`;
     if (sl.kind === 'facts') return factsHtml();
     if (sl.kind === 'race') {
-      const r = sl.r, pr = predict(votes, r.id), on = sl.phase === 1;
+      const r = sl.r, pr = predict(votes, r.id, N), on = sl.phase === 1;
       return `<div class="pz-race">
         <div class="pz-eyebrow">${sl.i + 1} / ${RACES.length}</div>
         <h2 class="pz-h2">${esc(r.title)}</h2>
@@ -362,7 +368,7 @@ function openPresentation(st, now, opts = {}) {
     if (sl.kind === 'summary') return `<div class="pz-summary">
       <div class="pz-eyebrow">한눈에 보기</div><h2 class="pz-h2">여론조사 결과 요약</h2>
       ${RACES.map((r, i) => {
-        const pr = predict(votes, r.id);
+        const pr = predict(votes, r.id, N);
         return `<div class="pz-srow" style="animation-delay:${0.15 + i * 0.25}s">
           <div class="pz-srace">${esc(r.title)}</div>
           <div class="pz-sname">${esc(name(r, 1))}<b>${pr.p ? r1(pr.p[1]) : 0}%</b></div>
@@ -401,7 +407,7 @@ function openPresentation(st, now, opts = {}) {
   }
   // 결과 공개: 줄다리기처럼 몇 번 밀고 당긴 뒤 진짜 결과로
   function reveal(sl) {
-    const pr = predict(votes, sl.r.id);
+    const pr = predict(votes, sl.r.id, N);
     const b1 = $('.pz-bar i.s1', body), b2 = $('.pz-bar i.s2', body);
     const setW = (w, ms) => { b1.style.transitionDuration = b2.style.transitionDuration = ms + 'ms'; b1.style.width = w + '%'; b2.style.width = (100 - w) + '%'; };
     if (reduce) { stage.classList.add('pz-shown'); return; }
@@ -741,7 +747,7 @@ function renderDashboard(email) {
     <section class="card">
       <div class="pub-row">
         <div><span id="pState" class="pill off">가려짐</span><p class="tiny" id="pInfo" style="margin:4px 0 0"></p></div>
-        <div class="row-btns"><button class="btn sm" id="pOn">결과 열기</button><button class="btn sm present-btn" id="present" type="button">발표 모드</button><button class="btn ghost sm" id="practice" type="button" title="가짜 데이터로 발표 연습">발표 연습</button><button class="btn ghost sm" id="pOff">다시 가리기</button></div>
+        <div class="row-btns"><button class="btn sm" id="pOn">결과 열기</button><button class="btn sm present-btn" id="present" type="button">발표 모드</button><button class="btn ghost sm" id="practice" type="button" title="누를 때마다 다른 가짜 결과(50명)로 발표 연습">발표 연습</button><button class="btn ghost sm" id="pOff">다시 가리기</button></div>
       </div>
       <p class="tiny" style="margin:12px 0 0"><b>결과는 실제 투표가 끝난 뒤에 열어 주세요.</b> 학생들에게 약속한 대로 관리자와 선거관리위원회도 투표 전에는 결과를 확인하지 않아요. 그 전까지는 득표 결과가 가려지고, 응답 인원만 위에서 볼 수 있어요.
         <b>결과를 열면 여론조사가 끝나요.</b> 더 이상 응답을 받지 않고, 학생 화면에는 '여론조사가 끝났어요'가 보여요. 다시 가리면 결과 보고서·CSV도 잠겨요.</p>
