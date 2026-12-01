@@ -18,9 +18,9 @@ window.POLL_CONFIG = {
   // (적어 두면 로그인할 때 화면에서 한 번 더 확인해요. 비워 둬도 돼요.)
   ADMIN_EMAIL: "",
 
-  // 디자인 테마: "public"(학교 공식형) · "edu"(교육청 그린) · "notice"(가정통신문) · "crest"(교표 클래식) · "classic"(네이비) · "poster"(선거 포스터) · "pastel"(파스텔 캠퍼스) · "neon"(네온 나이트)
+  // 디자인 테마: "school"(학교 누리집형) · "public"(학교 공식형) · "edu"(교육청 그린) · "notice"(가정통신문) · "crest"(교표 클래식) · "classic"(네이비) · "poster"(선거 포스터) · "pastel"(파스텔 캠퍼스) · "neon"(네온 나이트)
   // 주소 끝에 ?theme=poster 처럼 붙이면 바꾸기 전에 미리 볼 수 있어요.
-  THEME: "public",
+  THEME: "school",
 
   SITE_NAME: "철암중 선거관리위원회",
   TITLE: "철암중학교 회장, 부회장 선거 여론조사",

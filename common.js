@@ -75,8 +75,8 @@ function initLightbox() {
 }
 
 /* ---------------- 공통 머리글 ---------------- */
-export const THEMES = ['public', 'edu', 'notice', 'crest', 'classic', 'poster', 'pastel', 'neon'];
-const PUBLIC_BASE = ['public', 'edu', 'notice', 'crest']; // 학교 공식형 틀을 함께 쓰는 테마
+export const THEMES = ['school', 'public', 'edu', 'notice', 'crest', 'classic', 'poster', 'pastel', 'neon'];
+const PUBLIC_BASE = ['school', 'public', 'edu', 'notice', 'crest']; // 학교 공식형 틀을 함께 쓰는 테마
 export function setupChrome(subtitle) {
   // 디자인 테마: 주소의 ?theme= 가 먼저, 없으면 config.js 의 THEME
   const q = new URLSearchParams(location.search).get('theme');
