@@ -29,18 +29,21 @@ catch (e) {
 }
 
 let stopWatch = null;
-api.onAuth(email => {
-  stopWatch?.(); stopWatch = null;
-  if (!email) return renderLogin();
-  if (!DEMO && email.toLowerCase() !== String(C.ADMIN_EMAIL).toLowerCase()) {
-    app.innerHTML = `<div class="card stack" style="margin-top:24px;max-width:440px"><h2>관리자 계정이 아니에요</h2>
-      <p class="sub">${esc(email)} 계정으로는 관리자 사이트를 쓸 수 없어요.</p>
-      <button class="btn ghost" id="out">로그아웃</button></div>`;
-    $('#out').onclick = () => api.logout();
-    return;
-  }
-  renderDashboard(email);
-});
+// 로그인 상태 확인은 스크립트 맨 끝에서 시작해요 (아래 상수들이 먼저 준비되도록).
+function startAuth() {
+  api.onAuth(email => {
+    stopWatch?.(); stopWatch = null;
+    if (!email) return renderLogin();
+    if (!DEMO && email.toLowerCase() !== String(C.ADMIN_EMAIL).toLowerCase()) {
+      app.innerHTML = `<div class="card stack" style="margin-top:24px;max-width:440px"><h2>관리자 계정이 아니에요</h2>
+        <p class="sub">${esc(email)} 계정으로는 관리자 사이트를 쓸 수 없어요.</p>
+        <button class="btn ghost" id="out">로그아웃</button></div>`;
+      $('#out').onclick = () => api.logout();
+      return;
+    }
+    renderDashboard(email);
+  });
+}
 
 /* ---------------- 로그인 ---------------- */
 function renderLogin() {
@@ -91,17 +94,118 @@ async function toPosterDataUrl(file) {
 /* ---------------- 대시보드 ---------------- */
 function pct(k, n) { return n ? Math.round(k / n * 1000) / 10 : 0; }
 
-// 집단(학년, 성별)마다 기호 1번 : 2번 비율을 한 줄 막대로 그려요.
-function splitBlock(title, race, votes, groups) {
-  return `<div class="by-grade"><div class="t">${title}</div>${groups.map(gr => {
-    const gv = votes.filter(gr.test);
-    const a = gv.filter(v => v[race] === '1').length, b = gv.filter(v => v[race] === '2').length, gn = a + b;
-    const pa = pct(a, gn), pb = pct(b, gn);
-    return `<div class="g-row"><span class="lab">${gr.label} · ${gn}명</span><div class="split">${gn
-      ? `<i class="s1" style="width:${pa}%" title="기호 1번 ${a}명">${pa >= 15 ? Math.round(pa) + '%' : ''}</i><i class="s2" style="width:${pb}%" title="기호 2번 ${b}명">${pb >= 15 ? Math.round(pb) + '%' : ''}</i>`
-      : '<span class="none">응답 없음</span>'}</div></div>`;
-  }).join('')}</div>`;
+/* ---------------- 결과 그래프 ----------------
+   보기: 막대 / 원형 (학년·성별 필터 적용), 그룹 비교 / 표 (모든 그룹을 한눈에) */
+const SHORT = { m: '남', f: '여' };
+const GROUPS = [
+  { sec: '전체', label: '전체 학생', test: () => true },
+  ...GRADES.map(g => ({ sec: '학년별', label: `${g}학년`, test: v => v.g === g })),
+  ...GENDERS.map(x => ({ sec: '성별', label: x.label, test: v => v.s === x.id })),
+  ...GRADES.flatMap(g => GENDERS.map(x => ({ sec: '학년 × 성별', label: `${g}학년 ${SHORT[x.id]}학생`, test: v => v.g === g && v.s === x.id }))),
+];
+const SMALL = 3; // 이보다 적은 그룹은 누가 골랐는지 짐작될 수 있어요
+const VIEWS = [['bar', '막대'], ['donut', '원형'], ['compare', '그룹 비교'], ['table', '표']];
+
+function tally(votes, race) {
+  const c = { 1: 0, 2: 0 };
+  votes.forEach(v => { if (v[race] in c) c[v[race]]++; });
+  const n = c[1] + c[2];
+  return { c, n, lead: !n || c[1] === c[2] ? null : (c[1] > c[2] ? '1' : '2') };
 }
+const leadBadge = '<span class="lead">1위</span>';
+
+function viewBar(r, names, votes) {
+  const { c, n, lead } = tally(votes, r.id);
+  return NUMS.map(k => {
+    const p = pct(c[k], n);
+    return `<div class="cand-row k${k}">
+      ${posterSlot(r.id, k, `${r.title} 기호 ${k}번 ${names[k]}`, 'thumb', `<span class="num">${k}</span>`)}
+      <div class="info">
+        <div class="line"><span class="nm">${k}. ${esc(names[k])}${lead === k ? leadBadge : ''}</span><span class="pct">${p}%</span></div>
+        <div class="bar" data-tip="${esc(`${k}. ${names[k]} · ${c[k]}명 (${p}%)`)}"><i style="width:${p}%"></i></div>
+        <div class="cnt">${c[k]}명</div>
+      </div></div>`;
+  }).join('');
+}
+
+function viewDonut(r, names, votes) {
+  const { c, n, lead } = tally(votes, r.id);
+  const R = 52, SW = 18, CX = 70, L = 2 * Math.PI * R, gap = c[1] && c[2] ? 3 : 0;
+  let off = 0;
+  const arcs = NUMS.map(k => {
+    const len = n ? c[k] / n * L : 0, start = off;
+    off += len;
+    if (!len) return '';
+    return `<circle class="arc k${k}" cx="${CX}" cy="${CX}" r="${R}" stroke-width="${SW}"
+      stroke-dasharray="${Math.max(len - gap, 0.5)} ${L}" stroke-dashoffset="${-(start + gap / 2)}"
+      data-tip="${esc(`${k}. ${names[k]} · ${c[k]}명 (${pct(c[k], n)}%)`)}"/>`;
+  }).join('');
+  return `<div class="donut-wrap">
+    <svg class="donut" viewBox="0 0 140 140" role="img" aria-label="${esc(r.title)} 원그래프">
+      <circle class="track" cx="${CX}" cy="${CX}" r="${R}" stroke-width="${SW}"/>
+      <g transform="rotate(-90 ${CX} ${CX})">${arcs}</g>
+      <text class="dc-big" x="${CX}" y="${CX + 4}">${n}명</text>
+      <text class="dc-sm" x="${CX}" y="${CX + 22}">응답</text>
+    </svg>
+    <ul class="dlegend">${NUMS.map(k => `<li><span class="sw k${k}"></span>
+      <span class="dn">${k}. ${esc(names[k])}${lead === k ? leadBadge : ''}<small>${c[k]}명</small></span>
+      <b>${pct(c[k], n)}%</b></li>`).join('')}</ul>
+  </div>`;
+}
+
+function viewCompare(r, names, votes) {
+  let sec = '';
+  return GROUPS.map(gr => {
+    const head = gr.sec !== sec ? `<div class="cmp-sec">${sec = gr.sec}</div>` : '';
+    const { c, n } = tally(votes.filter(gr.test), r.id);
+    // 막대 안 숫자는 반올림해도 합이 100%가 되게 2번은 100에서 1번을 빼요.
+    const r1 = Math.round(c[1] / n * 100), shown = { 1: r1, 2: 100 - r1 };
+    const segs = NUMS.filter(k => c[k]).map(k => {
+      const p = pct(c[k], n);
+      return `<i class="s${k}" style="flex:${c[k]}" data-tip="${esc(`${gr.label} · ${k}. ${names[k]} ${c[k]}명 (${p}%)`)}">${p >= 18 ? shown[k] + '%' : ''}</i>`;
+    }).join('');
+    return `${head}<div class="g-row"><span class="lab">${gr.label}<small class="${n && n < SMALL ? 'small-n' : ''}">${n}명${n && n < SMALL ? ' · 인원 적음' : ''}</small></span>
+      <div class="split">${n ? segs : '<span class="none">응답 없음</span>'}</div></div>`;
+  }).join('') + `<div class="legend"><span class="l1">1. ${esc(names[1])}</span><span class="l2">2. ${esc(names[2])}</span></div>`;
+}
+
+function viewTable(r, names, votes) {
+  let sec = '';
+  const rows = GROUPS.map(gr => {
+    const first = gr.sec !== sec; sec = gr.sec;
+    const { c, n, lead } = tally(votes.filter(gr.test), r.id);
+    return `<tr class="${first ? 'sec' : ''}"><th scope="row">${gr.label}</th>
+      <td class="${n && n < SMALL ? 'small-n' : ''}">${n}</td>
+      ${NUMS.map(k => `<td class="${lead === k ? 'win' : ''}">${c[k]}<small> · ${n ? pct(c[k], n) + '%' : '-'}</small></td>`).join('')}</tr>`;
+  }).join('');
+  return `<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th scope="col">그룹</th><th scope="col">응답</th>
+      ${NUMS.map(k => `<th scope="col"><span class="sw k${k}"></span>${k}. ${esc(names[k])}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+// 그래프 위에 올리면 정확한 숫자를 보여 주는 말풍선
+function initTooltip() {
+  const tip = document.createElement('div');
+  tip.className = 'tip'; tip.setAttribute('role', 'tooltip');
+  document.body.appendChild(tip);
+  const place = e => {
+    const x = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8);
+    let y = e.clientY - tip.offsetHeight - 12;
+    if (y < 8) y = e.clientY + 18;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = y + 'px';
+  };
+  document.addEventListener('pointerover', e => {
+    const t = e.target.closest?.('[data-tip]');
+    if (!t) return tip.classList.remove('on');
+    tip.textContent = t.dataset.tip; tip.classList.add('on'); place(e);
+  });
+  document.addEventListener('pointermove', e => { if (tip.classList.contains('on')) place(e); });
+  addEventListener('scroll', () => tip.classList.remove('on'), { passive: true });
+}
+initTooltip();
+
+const remember = (k, v) => { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch {} return v; };
 
 function renderDashboard(email) {
   app.innerHTML = `
@@ -122,6 +226,16 @@ function renderDashboard(email) {
     </div>
 
     <h2 class="sec-title">여론조사 결과</h2>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="그래프 종류">
+        ${VIEWS.map(([id, label]) => `<button type="button" data-view="${id}">${label}</button>`).join('')}
+      </div>
+      <div class="filters" id="filters">
+        <select class="select" id="fG" aria-label="학년"><option value="">전체 학년</option>${GRADES.map(g => `<option value="${g}">${g}학년</option>`).join('')}</select>
+        <select class="select" id="fS" aria-label="성별"><option value="">전체 성별</option>${GENDERS.map(x => `<option value="${x.id}">${x.label}</option>`).join('')}</select>
+      </div>
+    </div>
+    <p class="privacy" id="fInfo"></p>
     <div class="results" id="results"></div>
 
     <h2 class="sec-title">후보 관리</h2>
@@ -155,6 +269,41 @@ function renderDashboard(email) {
   };
   $('#clrVotes').onclick = () => { if (confirm('응답을 모두 지울까요? 되돌릴 수 없어요.')) api.clearVotes().catch(fail); };
 
+  // 그래프 보기와 필터
+  let view = remember('poll-view') || 'bar';
+  if (!VIEWS.some(([id]) => id === view)) view = 'bar';
+  const filter = { g: '', s: '' };
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+    view = b.dataset.view; remember('poll-view', view); renderResults();
+  });
+  $('#fG').onchange = e => { filter.g = e.target.value; renderResults(); };
+  $('#fS').onchange = e => { filter.s = e.target.value; renderResults(); };
+
+  function renderResults() {
+    if (!state) return;
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    const all = Object.values(state.votes);
+    const filtered = view === 'bar' || view === 'donut';
+    $('#filters').hidden = !filtered;
+    const votes = filtered ? all.filter(v => (!filter.g || v.g === filter.g) && (!filter.s || v.s === filter.s)) : all;
+    const picked = [filter.g && `${filter.g}학년`, filter.s && GENDERS.find(x => x.id === filter.s).label].filter(Boolean).join(' · ');
+    const small = votes.length > 0 && votes.length < SMALL;
+    $('#fInfo').innerHTML = filtered
+      ? (picked ? `<b>${picked}</b> 학생 ${votes.length}명의 결과예요.` : '전체 학생의 결과예요. 위에서 학년과 성별을 골라 나눠 볼 수 있어요.')
+        + (small ? ' <span class="small-n">인원이 적어 누가 골랐는지 짐작될 수 있으니 공개하지 마세요.</span>' : '')
+      : '학년·성별로 나눈 결과는 인원이 적어 누가 골랐는지 짐작될 수 있어요. 공개할 때는 전체 결과만 알려 주세요.';
+    const draw = { bar: viewBar, donut: viewDonut, compare: viewCompare, table: viewTable }[view];
+    $('#results').className = 'results' + (view === 'compare' || view === 'table' ? ' wide-cards' : '');
+    $('#results').innerHTML = RACES.map(r => {
+      const names = Object.fromEntries(NUMS.map(k => [k, candName(state.candidates, r.id, k)]));
+      const n = tally(votes, r.id).n;
+      return `<section class="card">
+        <div class="res-head"><h2>${esc(r.title)}</h2><span>${n}명 응답</span></div>
+        ${draw(r, names, votes)}
+      </section>`;
+    }).join('');
+  }
+
   stopWatch = api.watch(st => { state = st; paint(st); }, e => {
     $('#dErr').textContent = '데이터를 읽지 못했어요. database.rules.json 의 관리자 이메일을 확인해 주세요. (' + (e?.code || e) + ')';
   });
@@ -176,29 +325,7 @@ function renderDashboard(email) {
     $('#over').innerHTML = n > total
       ? `<div class="notice warn">응답이 학생 수(${total}명)보다 ${n - total}개 많아요. 누군가 다른 기기나 브라우저로 여러 번 응답했을 수 있어요.</div>` : '';
 
-    $('#results').innerHTML = RACES.map(r => {
-      const cnt = k => votes.filter(v => v[r.id] === k).length;
-      const c1 = cnt('1'), c2 = cnt('2'), rn = c1 + c2;
-      const lead = c1 === c2 ? null : (c1 > c2 ? '1' : '2');
-      const names = Object.fromEntries(NUMS.map(k => [k, candName(st.candidates, r.id, k)]));
-      return `<section class="card">
-        <div class="res-head"><h2>${esc(r.title)}</h2><span>${rn}명 응답</span></div>
-        ${NUMS.map(k => {
-          const c = k === '1' ? c1 : c2, p = pct(c, rn);
-          return `<div class="cand-row k${k}">
-            ${posterSlot(r.id, k, `${r.title} 기호 ${k}번 ${names[k]}`, 'thumb', `<span class="num">${k}</span>`)}
-            <div class="info">
-              <div class="line"><span class="nm">${k}. ${esc(names[k])}${lead === k ? '<span class="lead">1위</span>' : ''}</span><span class="pct">${p}%</span></div>
-              <div class="bar"><i style="width:${p}%"></i></div>
-              <div class="cnt">${c}명</div>
-            </div></div>`;
-        }).join('')}
-        ${splitBlock('학년별 비율', r.id, votes, GRADES.map(g => ({ label: `${g}학년`, test: v => v.g === g })))}
-        ${splitBlock('성별 비율', r.id, votes, GENDERS.map(x => ({ label: x.label, test: v => v.s === x.id })))}
-        <div class="legend"><span class="l1">1. ${esc(names['1'])}</span><span class="l2">2. ${esc(names['2'])}</span></div>
-      </section>`;
-    }).join('');
-
+    renderResults();
     fillPosters(st.posters);
     document.querySelectorAll('.editor').forEach(ed => {
       const has = !!st.posters[posterId(ed.dataset.race, ed.dataset.n)];
@@ -270,6 +397,8 @@ function renderDashboard(email) {
     });
   }
 }
+
+startAuth();
 </script>
 </body>
 </html>
