@@ -9,6 +9,29 @@
         ".write": "auth != null && auth.token.email == 'admin@example.com'",
         ".validate": "newData.isBoolean()"
       },
+      "start": {
+        ".write": "auth != null && auth.token.email == 'admin@example.com'",
+        ".validate": "newData.isNumber()"
+      },
+      "end": {
+        ".write": "auth != null && auth.token.email == 'admin@example.com'",
+        ".validate": "newData.isNumber()"
+      },
+      "$other": { ".validate": false }
+    },
+
+    "public": {
+      ".read": true,
+      "results": {
+        ".write": "auth != null && auth.token.email == 'admin@example.com'",
+        ".validate": "newData.hasChildren(['n', 'at', 'p', 'v', 'v2'])",
+        "n":  { ".validate": "newData.isNumber()" },
+        "at": { ".validate": "newData.isNumber()" },
+        "$race": {
+          ".validate": "$race.matches(/^(p|v|v2)$/) && newData.hasChildren(['1', '2'])",
+          "$k": { ".validate": "$k.matches(/^[12]$/) && newData.isNumber()" }
+        }
+      },
       "$other": { ".validate": false }
     },
 
@@ -39,7 +62,7 @@
       ".write": "auth != null && auth.token.email == 'admin@example.com' && !newData.exists()",
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
-        ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists() && root.child('settings').child('open').val() == true",
+        ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists() && root.child('settings').child('open').val() == true && (!root.child('settings').child('start').exists() || now >= root.child('settings').child('start').val()) && (!root.child('settings').child('end').exists() || now < root.child('settings').child('end').val())",
         ".validate": "newData.hasChildren(['g', 's', 'p', 'v', 'v2', 'ts'])",
         "g":  { ".validate": "newData.isString() && newData.val().matches(/^[1-3]$/)" },
         "s":  { ".validate": "newData.isString() && newData.val().matches(/^[mf]$/)" },

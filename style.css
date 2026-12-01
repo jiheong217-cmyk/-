@@ -357,3 +357,86 @@ h3 { font-size: 16px; margin: 0; }
   padding: 6px 10px; border-radius: 8px; opacity: 0; transition: opacity .1s;
 }
 .tip.on { opacity: 1; }
+
+/* 조사 기간 */
+.period { margin: 4px 0 0; text-align: center; font-size: 14px; color: var(--text); background: var(--brand-soft); border-radius: 10px; padding: 8px 12px; }
+.period b { color: var(--brand); }
+
+/* 관리자: 조사 기간 · 결과 공개 · 인쇄 */
+.sched { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.msg { font-size: 13px; color: var(--muted); min-height: 1.3em; margin: 8px 0 0; }
+.msg.bad { color: var(--warn); }
+.pub-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.print-grid { display: grid; grid-template-columns: 150px 1fr; gap: 20px; align-items: start; }
+.qr-box { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.qr-box svg { display: block; width: 100%; height: auto; }
+@media (max-width: 560px) {
+  .sched { grid-template-columns: 1fr; }
+  .print-grid { grid-template-columns: 1fr; }
+  .qr-box { width: 160px; }
+}
+
+/* 추이 선 그래프 */
+.trend { width: 100%; height: auto; display: block; overflow: visible; }
+.trend .glx { stroke: var(--line); stroke-width: 1; }
+.trend .gl50 { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; opacity: .6; }
+.trend .ax { font-size: 10px; fill: var(--muted); }
+.trend .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.trend .ln.k1, .trend .end.k1, .trend .band circle.k1 { stroke: var(--c1); }
+.trend .ln.k2, .trend .end.k2, .trend .band circle.k2 { stroke: var(--c2); }
+.trend .end { fill: var(--surface); stroke-width: 2; }
+.trend .band rect { fill: transparent; }
+.trend .band line { stroke: var(--muted); stroke-width: 1; opacity: 0; }
+.trend .band circle { fill: var(--surface); stroke-width: 2; opacity: 0; }
+.trend .band:hover line { opacity: .5; }
+.trend .band:hover circle { opacity: 1; }
+
+/* ---------------- 인쇄 ---------------- */
+#print { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #fff !important; }
+  body > *:not(#print) { display: none !important; }
+  #print { display: block !important; color: #000; font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  #print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #print .bar { background: #eee; }
+  .k1 .bar i, .pr-cand.k1 .bar i { background: #2a4fc9 !important; }
+  .k2 .bar i, .pr-cand.k2 .bar i { background: #e2622a !important; }
+  #print .sw.k1 { background: #2a4fc9; } #print .sw.k2 { background: #e2622a; }
+}
+/* QR 포스터 (A4 한 장) */
+.pp { text-align: center; padding: 6mm 4mm; }
+.pp-brand { display: inline-block; background: #182a6b; color: #fff; font-weight: 800; font-size: 16pt; padding: 3mm 8mm; border-radius: 3mm; }
+.pp-title { font-size: 28pt; line-height: 1.25; margin: 9mm 0 3mm; letter-spacing: -.02em; }
+.pp-period { font-size: 14pt; font-weight: 700; margin: 0 0 4mm; color: #182a6b; }
+.pp-qr { width: 95mm; margin: 6mm auto 3mm; }
+.pp-qr svg { width: 100%; height: auto; display: block; }
+.pp-url { font-size: 12pt; margin: 0 0 8mm; color: #333; }
+.pp-steps { text-align: left; display: inline-block; font-size: 14pt; line-height: 1.8; margin: 0 0 8mm; padding-left: 7mm; }
+.pp-note { font-size: 11pt; color: #444; margin: 0; }
+/* QR 쪽지 (A4에 8장) */
+.ps-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.ps { border: 1px dashed #999; padding: 5mm; text-align: center; height: 67mm; break-inside: avoid; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; }
+.ps-brand { font-size: 8pt; font-weight: 700; color: #182a6b; }
+.ps-title { font-size: 11pt; font-weight: 800; }
+.ps-qr { width: 36mm; }
+.ps-qr svg { width: 100%; height: auto; display: block; }
+.ps-url { font-size: 7pt; color: #333; word-break: break-all; }
+.ps-period { font-size: 8pt; font-weight: 700; }
+.ps-note { font-size: 8pt; color: #444; }
+/* 결과 보고서 */
+.pr h1 { font-size: 18pt; margin: 2mm 0 3mm; }
+.pr-brand { font-size: 9pt; font-weight: 700; color: #182a6b; }
+.pr-meta { font-size: 10pt; color: #333; margin: 0 0 1.5mm; }
+.pr-race { break-inside: avoid; margin-top: 7mm; }
+.pr-race h2 { font-size: 13pt; margin: 0 0 3mm; padding-bottom: 1.5mm; border-bottom: 2px solid #182a6b; }
+.pr-sum { margin-bottom: 3mm; }
+.pr-cand { display: grid; grid-template-columns: 45mm 1fr 16mm 12mm; gap: 3mm; align-items: center; font-size: 10pt; margin-bottom: 1.5mm; }
+.pr-cand .bar { margin: 0; height: 3mm; }
+.pr-cand b { text-align: right; }
+.pr-cand small { color: #555; }
+.pr .tbl { font-size: 9pt; }
+.pr .tbl th, .pr .tbl td { padding: 1.2mm 2mm; border-color: #ccc; }
+.pr .tbl-wrap { overflow: visible; margin: 0; }
+.pr-foot { font-size: 9pt; color: #444; margin-top: 8mm; border-top: 1px solid #ccc; padding-top: 3mm; }

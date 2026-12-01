@@ -6,15 +6,18 @@
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
 <script src="config.js"></script>
+<script src="vendor/qrcode.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="app" class="wrap wide"></main>
+<div id="print" aria-hidden="true"></div>
 
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
-         candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache } from './common.js';
+         candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
+         pollStatus, fmtDate, fmtLeft, summarize, sameSummary, genderLabel } from './common.js';
 
 setupChrome('관리자');
 const app = $('#app');
@@ -104,7 +107,8 @@ const GROUPS = [
   ...GRADES.flatMap(g => GENDERS.map(x => ({ sec: '학년 × 성별', label: `${g}학년 ${SHORT[x.id]}학생`, test: v => v.g === g && v.s === x.id }))),
 ];
 const SMALL = 3; // 이보다 적은 그룹은 누가 골랐는지 짐작될 수 있어요
-const VIEWS = [['bar', '막대'], ['donut', '원형'], ['compare', '그룹 비교'], ['table', '표']];
+const VIEWS = [['bar', '막대'], ['donut', '원형'], ['trend', '추이'], ['compare', '그룹 비교'], ['table', '표']];
+const FILTERED_VIEWS = ['bar', 'donut', 'trend'];
 
 function tally(votes, race) {
   const c = { 1: 0, 2: 0 };
@@ -184,6 +188,123 @@ function viewTable(r, names, votes) {
     <tbody>${rows}</tbody></table></div>`;
 }
 
+// 응답이 쌓이면서 지지율이 어떻게 바뀌었는지 (누적 비율) 선 그래프로 보여 줘요.
+const hhmm = ms => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function viewTrend(r, names, votes) {
+  const vs = votes.filter(v => v[r.id] === '1' || v[r.id] === '2').sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  if (vs.length < 2) return '<p class="tiny" style="margin:0">응답이 2개 이상 모이면 지지율 변화가 보여요.</p>';
+  let a = 0;
+  const pts = vs.map((v, i) => { if (v[r.id] === '1') a++; return { t: v.ts || 0, n: i + 1, p1: a / (i + 1) * 100 }; });
+  const t0 = pts[0].t, t1 = pts.at(-1).t, byTime = t1 > t0;
+  const W = 320, H = 180, L = 36, R = 12, T = 10, B = 26, iw = W - L - R, ih = H - T - B;
+  const xs = pts.map((pt, i) => L + (byTime ? (pt.t - t0) / (t1 - t0) : i / (pts.length - 1)) * iw);
+  const y = p => T + (100 - p) / 100 * ih;
+  const line = k => pts.map((pt, i) => `${i ? 'L' : 'M'}${xs[i].toFixed(1)},${y(k === '1' ? pt.p1 : 100 - pt.p1).toFixed(1)}`).join('');
+  const grid = [0, 50, 100].map(p => `<line class="${p === 50 ? 'gl50' : 'glx'}" x1="${L}" x2="${W - R}" y1="${y(p)}" y2="${y(p)}"/>
+    <text class="ax" x="${L - 6}" y="${y(p) + 4}" text-anchor="end">${p}%</text>`).join('');
+  const xl = byTime ? [hhmm(t0), hhmm(t1)] : ['1번째', `${pts.length}번째`];
+  // 점마다 세로 띠를 깔아서, 마우스를 올리면 그 시점의 비율을 말풍선으로 보여 줘요.
+  const bands = pts.map((pt, i) => {
+    const x0 = i ? (xs[i - 1] + xs[i]) / 2 : L, x1 = i < pts.length - 1 ? (xs[i] + xs[i + 1]) / 2 : W - R;
+    const p1 = Math.round(pt.p1 * 10) / 10, p2 = Math.round((100 - pt.p1) * 10) / 10;
+    const tip = `${byTime ? hhmm(pt.t) + ' · ' : ''}응답 ${pt.n}명까지 — 1. ${names[1]} ${p1}% / 2. ${names[2]} ${p2}%`;
+    return `<g class="band" data-tip="${esc(tip)}"><rect x="${x0.toFixed(1)}" y="${T}" width="${Math.max(x1 - x0, 1).toFixed(1)}" height="${ih}"/>
+      <line x1="${xs[i].toFixed(1)}" x2="${xs[i].toFixed(1)}" y1="${T}" y2="${T + ih}"/>
+      <circle class="k1" cx="${xs[i].toFixed(1)}" cy="${y(pt.p1).toFixed(1)}" r="4"/><circle class="k2" cx="${xs[i].toFixed(1)}" cy="${y(100 - pt.p1).toFixed(1)}" r="4"/></g>`;
+  }).join('');
+  const last = pts.at(-1);
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(r.title)} 지지율 추이">
+      ${grid}
+      <path class="ln k1" d="${line('1')}"/><path class="ln k2" d="${line('2')}"/>
+      <circle class="end k1" cx="${xs.at(-1)}" cy="${y(last.p1)}" r="4"/><circle class="end k2" cx="${xs.at(-1)}" cy="${y(100 - last.p1)}" r="4"/>
+      ${bands}
+      <text class="ax" x="${L}" y="${H - 6}">${xl[0]}</text><text class="ax" x="${W - R}" y="${H - 6}" text-anchor="end">${xl[1]}</text>
+    </svg>
+    <div class="legend"><span class="l1">1. ${esc(names[1])} ${Math.round(last.p1 * 10) / 10}%</span><span class="l2">2. ${esc(names[2])} ${Math.round((100 - last.p1) * 10) / 10}%</span></div>`;
+}
+
+/* ---------------- QR · 인쇄 · 내려받기 ---------------- */
+function qrSvg(text) {
+  const q = window.qrcode(0, 'M');
+  q.addData(text); q.make();
+  return q.createSvgTag({ cellSize: 4, margin: 8, scalable: true, alt: '학생 사이트 QR 코드' });
+}
+const toLocalInput = ms => ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+const fromLocalInput = v => v ? new Date(v).getTime() : null;
+function periodText(settings) {
+  const { start, end } = settings || {};
+  if (start && end) return `${fmtDate(start)} ~ ${fmtDate(end)}`;
+  if (end) return `${fmtDate(end)}까지`;
+  if (start) return `${fmtDate(start)}부터`;
+  return '';
+}
+function printNow(html, kind) {
+  const box = $('#print');
+  box.className = 'print-' + kind;
+  box.innerHTML = html;
+  setTimeout(() => window.print(), 50); // QR 그림이 그려질 시간을 조금 줘요
+}
+function posterHtml(url, settings) {
+  const period = periodText(settings);
+  return `<div class="pp">
+    <div class="pp-brand">${esc(C.SITE_NAME)}</div>
+    <h1 class="pp-title">${esc(C.TITLE)}</h1>
+    ${period ? `<p class="pp-period">조사 기간 · ${period}</p>` : ''}
+    <div class="pp-qr">${qrSvg(url)}</div>
+    <p class="pp-url">${esc(url)}</p>
+    <ol class="pp-steps"><li>휴대폰 카메라로 QR 코드를 찍어요</li><li>학년과 성별을 골라요</li><li>회장, 부회장, 2학년 부회장 후보를 한 명씩 골라 제출해요</li></ol>
+    <p class="pp-note">이름이나 학번은 묻지 않아요 · 한 사람이 한 번만 참여해 주세요 · 실제 투표와 관계없는 참고용 여론조사예요</p>
+  </div>`;
+}
+function slipsHtml(url, settings) {
+  const period = periodText(settings);
+  const one = `<div class="ps">
+    <div class="ps-brand">${esc(C.SITE_NAME)}</div>
+    <div class="ps-title">회장·부회장 선거 여론조사</div>
+    <div class="ps-qr">${qrSvg(url)}</div>
+    <div class="ps-url">${esc(url)}</div>
+    ${period ? `<div class="ps-period">${period}</div>` : ''}
+    <div class="ps-note">익명 · 1분 · 한 번만 참여</div>
+  </div>`;
+  return `<div class="ps-grid">${one.repeat(8)}</div>`;
+}
+function reportHtml(st, now) {
+  const votes = Object.values(st.votes), n = votes.length, total = C.TOTAL_STUDENTS;
+  const period = periodText(st.settings);
+  return `<div class="pr">
+    <div class="pr-brand">${esc(C.SITE_NAME)} · 내부 자료</div>
+    <h1>${esc(C.TITLE)} 결과 보고서</h1>
+    <p class="pr-meta">${fmtDate(now)} 기준 · 응답 ${n}명 / 전체 ${total}명 (${pct(n, total)}%)${period ? ` · 조사 기간 ${period}` : ''}</p>
+    <p class="pr-meta">학년별 응답: ${GRADES.map(g => `${g}학년 ${votes.filter(v => v.g === g).length}명`).join(', ')} · 성별 응답: ${GENDERS.map(x => `${x.label} ${votes.filter(v => v.s === x.id).length}명`).join(', ')}</p>
+    ${RACES.map(r => {
+      const names = Object.fromEntries(NUMS.map(k => [k, candName(st.candidates, r.id, k)]));
+      const { c, n: rn, lead } = tally(votes, r.id);
+      return `<section class="pr-race">
+        <h2>${esc(r.title)}</h2>
+        <div class="pr-sum">${NUMS.map(k => `<div class="pr-cand k${k}"><span>${k}. ${esc(names[k])}${lead === k ? ' (1위)' : ''}</span>
+          <div class="bar"><i style="width:${pct(c[k], rn)}%"></i></div><b>${pct(c[k], rn)}%</b><small>${c[k]}명</small></div>`).join('')}</div>
+        ${viewTable(r, names, votes)}
+      </section>`;
+    }).join('')}
+    <p class="pr-foot">학년·성별로 나눈 결과는 인원이 적어 누가 골랐는지 짐작될 수 있어요. 공개할 때는 전체 결과만 알려 주세요. 실제 투표와 관계없는 참고용 여론조사예요.</p>
+  </div>`;
+}
+function downloadCsv(st) {
+  const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [['번호', '응답 시각', '학년', '성별', ...RACES.map(r => r.title)]];
+  Object.values(st.votes).sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach((v, i) => rows.push([
+    i + 1, v.ts ? hhmm(v.ts) : '', v.g ? `${v.g}학년` : '', genderLabel(v.s),
+    ...RACES.map(r => v[r.id] ? `${v[r.id]}번 ${candName(st.candidates, r.id, v[r.id])}` : ''),
+  ]));
+  const csv = '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n'); // ﻿: 엑셀에서 한글이 깨지지 않게
+  const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `cheoram-poll-${stamp}.csv`; // 한글 파일 이름은 일부 브라우저에서 깨져서 영어로 해요
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000);
+}
+
 // 그래프 위에 올리면 정확한 숫자를 보여 주는 말풍선
 function initTooltip() {
   const tip = document.createElement('div');
@@ -222,7 +343,7 @@ function renderDashboard(email) {
       <div class="stat"><div class="k">조사 상태</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">
           <span id="sOpen" class="pill off">-</span><button class="btn sm" id="toggle">-</button>
-        </div></div>
+        </div><div class="tiny" id="sWhen" style="margin-top:4px"></div></div>
     </div>
 
     <h2 class="sec-title">여론조사 결과</h2>
@@ -242,13 +363,47 @@ function renderDashboard(email) {
     <p class="tiny" style="margin:-6px 4px 14px">이름, 공약, 포스터를 바꾸면 학생 사이트에 바로 반영돼요. 포스터는 자동으로 크기를 줄여서 올려요.</p>
     <div class="editors" id="editors"></div>
 
-    <h2 class="sec-title">학생 사이트</h2>
+    <h2 class="sec-title">조사 기간</h2>
     <section class="card">
-      <p class="sub" style="margin:0">이 주소를 학생들에게 알려 주세요.</p>
-      <div class="share">
-        <input class="input" id="url" readonly value="${esc(STUDENT_URL)}" aria-label="학생 사이트 주소">
-        <button class="btn sm" id="copy">복사</button>
-        <a class="btn ghost sm" href="${esc(STUDENT_URL)}" target="_blank" rel="noopener">열기</a>
+      <p class="tiny" style="margin:0 0 12px">시작·마감 시각을 정하면 그 시간에만 응답을 받아요. 학생 화면에 남은 시간이 보여요. 비워 두면 위의 열기/닫기 버튼으로만 정해요.</p>
+      <div class="sched">
+        <div class="field"><label for="sStart">시작</label><input type="datetime-local" class="input" id="sStart"></div>
+        <div class="field"><label for="sEnd">마감</label><input type="datetime-local" class="input" id="sEnd"></div>
+      </div>
+      <div class="row-btns"><button class="btn sm" id="sSave">기간 저장</button><button class="btn ghost sm" id="sClear">기간 지우기</button></div>
+      <p class="msg" id="sMsg" aria-live="polite"></p>
+    </section>
+
+    <h2 class="sec-title">결과 공개</h2>
+    <section class="card">
+      <div class="pub-row">
+        <div><span id="pState" class="pill off">비공개</span><p class="tiny" id="pInfo" style="margin:4px 0 0"></p></div>
+        <div class="row-btns"><button class="btn sm" id="pOn">결과 공개하기</button><button class="btn ghost sm" id="pOff">공개 취소</button></div>
+      </div>
+      <p class="tiny" style="margin:12px 0 0">학생 사이트 첫 화면에 <b>전체 결과(후보별 인원과 %)</b>만 보여요. 학년·성별 결과는 공개되지 않아요.
+        공개 중에 새 응답이 들어오면 이 관리자 화면이 열려 있는 동안 자동으로 반영돼요. 공개 전에 담당 선생님께 확인받으세요.</p>
+    </section>
+
+    <h2 class="sec-title">학생 사이트 · 인쇄 · 내려받기</h2>
+    <section class="card">
+      <div class="print-grid">
+        <div class="qr-box" id="qrPreview"></div>
+        <div>
+          <p class="sub" style="margin:0">이 주소나 QR 코드를 학생들에게 알려 주세요.</p>
+          <div class="share">
+            <input class="input" id="url" readonly value="${esc(STUDENT_URL)}" aria-label="학생 사이트 주소">
+            <button class="btn sm" id="copy">복사</button>
+            <a class="btn ghost sm" href="${esc(STUDENT_URL)}" target="_blank" rel="noopener">열기</a>
+          </div>
+          <div class="row-btns" style="margin-top:14px">
+            <button class="btn sm" id="prPoster">QR 포스터 인쇄</button>
+            <button class="btn sm" id="prSlips">QR 쪽지 인쇄 (8장)</button>
+            <button class="btn ghost sm" id="prReport">결과 보고서 인쇄</button>
+            <button class="btn ghost sm" id="csv">응답 CSV 내려받기</button>
+          </div>
+          <p class="tiny" style="margin:10px 0 0">포스터는 A4 한 장, 쪽지는 A4에 8장이 나와요. 인쇄 창에서 'PDF로 저장'도 할 수 있어요.
+            CSV는 엑셀에서 열려요. 이름·학번 없이 학년, 성별, 고른 후보, 응답 시각만 들어 있어요.</p>
+        </div>
       </div>
     </section>
 
@@ -261,7 +416,40 @@ function renderDashboard(email) {
   let state = null, built = false;
   const fail = e => { $('#dErr').textContent = '작업하지 못했어요: ' + (e?.code || e?.message || e); };
   $('#out').onclick = () => api.logout();
-  $('#toggle').onclick = () => state && api.setOpen(!state.open).catch(fail);
+  $('#toggle').onclick = () => state && api.setOpen(!state.settings.open).catch(fail);
+  $('#qrPreview').innerHTML = qrSvg(STUDENT_URL);
+  $('#prPoster').onclick = () => printNow(posterHtml(STUDENT_URL, state?.settings), 'poster');
+  $('#prSlips').onclick = () => printNow(slipsHtml(STUDENT_URL, state?.settings), 'slips');
+  $('#prReport').onclick = () => state && printNow(reportHtml(state, api.now()), 'report');
+  $('#csv').onclick = () => state && downloadCsv(state);
+
+  // 조사 기간
+  const sMsg = (t, bad) => { $('#sMsg').textContent = t; $('#sMsg').classList.toggle('bad', !!bad); };
+  $('#sSave').onclick = async () => {
+    const start = fromLocalInput($('#sStart').value), end = fromLocalInput($('#sEnd').value);
+    if (!start && !end) return sMsg('시작이나 마감 시각을 하나 이상 정해 주세요.', true);
+    if (start && end && start >= end) return sMsg('마감 시각이 시작 시각보다 뒤여야 해요.', true);
+    if (end && end <= api.now() && !confirm('마감 시각이 이미 지났어요. 그래도 저장할까요?')) return;
+    try {
+      await api.setSchedule(start, end);
+      await api.setOpen(true); // 정한 시간에 자동으로 열리도록 스위치를 켜 둬요
+      sMsg('저장했어요. 정한 시간에 자동으로 열리고 닫혀요.');
+    } catch (e) { sMsg('저장하지 못했어요: ' + (e?.code || e?.message || e), true); }
+  };
+  $('#sClear').onclick = async () => {
+    try { await api.setSchedule(null, null); $('#sStart').value = $('#sEnd').value = ''; sMsg('기간을 지웠어요. 이제 열기/닫기 버튼으로만 정해요.'); }
+    catch (e) { sMsg('지우지 못했어요: ' + (e?.code || e?.message || e), true); }
+  };
+
+  // 결과 공개: 전체 집계만 따로 저장해요
+  $('#pOn').onclick = async () => {
+    if (!state) return;
+    if (!state.pub && !confirm('학생 사이트에 전체 결과를 공개할까요? 담당 선생님께 확인받았는지 꼭 확인해 주세요.')) return;
+    api.setPublic(summarize(Object.values(state.votes), api.now())).catch(fail);
+  };
+  $('#pOff').onclick = () => { if (confirm('결과 공개를 취소할까요? 학생 사이트에서 결과가 사라져요.')) api.setPublic(null).catch(fail); };
+  let syncing = false, schedFilled = false;
+  setInterval(() => state && paintStatus(state), 30000);
   $('#copy').onclick = async () => {
     try { await navigator.clipboard.writeText(STUDENT_URL); } catch { $('#url').select(); document.execCommand('copy'); }
     $('#copy').textContent = '복사됨';
@@ -283,16 +471,17 @@ function renderDashboard(email) {
     if (!state) return;
     document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
     const all = Object.values(state.votes);
-    const filtered = view === 'bar' || view === 'donut';
+    const filtered = FILTERED_VIEWS.includes(view);
     $('#filters').hidden = !filtered;
     const votes = filtered ? all.filter(v => (!filter.g || v.g === filter.g) && (!filter.s || v.s === filter.s)) : all;
     const picked = [filter.g && `${filter.g}학년`, filter.s && GENDERS.find(x => x.id === filter.s).label].filter(Boolean).join(' · ');
     const small = votes.length > 0 && votes.length < SMALL;
     $('#fInfo').innerHTML = filtered
       ? (picked ? `<b>${picked}</b> 학생 ${votes.length}명의 결과예요.` : '전체 학생의 결과예요. 위에서 학년과 성별을 골라 나눠 볼 수 있어요.')
+        + (view === 'trend' ? ' 선은 응답이 쌓일 때마다의 누적 지지율이고, 마우스를 올리면 그때의 비율이 보여요.' : '')
         + (small ? ' <span class="small-n">인원이 적어 누가 골랐는지 짐작될 수 있으니 공개하지 마세요.</span>' : '')
       : '학년·성별로 나눈 결과는 인원이 적어 누가 골랐는지 짐작될 수 있어요. 공개할 때는 전체 결과만 알려 주세요.';
-    const draw = { bar: viewBar, donut: viewDonut, compare: viewCompare, table: viewTable }[view];
+    const draw = { bar: viewBar, donut: viewDonut, trend: viewTrend, compare: viewCompare, table: viewTable }[view];
     $('#results').className = 'results' + (view === 'compare' || view === 'table' ? ' wide-cards' : '');
     $('#results').innerHTML = RACES.map(r => {
       const names = Object.fromEntries(NUMS.map(k => [k, candName(state.candidates, r.id, k)]));
@@ -308,6 +497,17 @@ function renderDashboard(email) {
     $('#dErr').textContent = '데이터를 읽지 못했어요. database.rules.json 의 관리자 이메일을 확인해 주세요. (' + (e?.code || e) + ')';
   });
 
+  function paintStatus(st) {
+    const ps = pollStatus(st.settings, api.now());
+    const label = { open: '응답 받는 중', before: '시작 전', ended: '마감됨', closed: '닫힘' }[ps.state];
+    $('#sOpen').className = 'pill ' + (ps.state === 'open' ? 'on' : 'off');
+    $('#sOpen').textContent = label;
+    $('#toggle').textContent = st.settings.open ? '닫기' : '열기';
+    $('#toggle').className = 'btn sm' + (st.settings.open ? ' ghost' : '');
+    $('#sWhen').textContent = ps.state === 'open' && ps.end ? `마감까지 ${fmtLeft(ps.end - api.now())}`
+      : ps.state === 'before' ? `${fmtDate(ps.at)} 시작` : ps.state === 'ended' ? `${fmtDate(ps.at)} 마감` : '';
+  }
+
   function paint(st) {
     setPosterCache(st.posters);
     if (!built) { buildEditors(st.candidates); built = true; }
@@ -318,10 +518,21 @@ function renderDashboard(email) {
     $('#sMeter').style.width = Math.min(100, pct(n, total)) + '%';
     $('#sGrades').innerHTML = GRADES.map(g => `<span>${g}학년 <b>${votes.filter(v => v.g === g).length}</b></span>`).join('');
     $('#sGenders').innerHTML = GENDERS.map(x => `<span>${x.label.replace('학생', '')} <b>${votes.filter(v => v.s === x.id).length}</b></span>`).join('');
-    $('#sOpen').className = 'pill ' + (st.open ? 'on' : 'off');
-    $('#sOpen').textContent = st.open ? '응답 받는 중' : '닫힘';
-    $('#toggle').textContent = st.open ? '닫기' : '열기';
-    $('#toggle').className = 'btn sm' + (st.open ? ' ghost' : '');
+    paintStatus(st);
+    if (!schedFilled) { $('#sStart').value = toLocalInput(st.settings.start); $('#sEnd').value = toLocalInput(st.settings.end); schedFilled = true; }
+
+    // 결과 공개 상태 + 공개 중이면 새 응답을 자동 반영
+    const pub = st.pub;
+    $('#pState').className = 'pill ' + (pub ? 'on' : 'off');
+    $('#pState').textContent = pub ? '공개 중' : '비공개';
+    $('#pInfo').textContent = pub ? `${fmtDate(pub.at)} 기준 · ${pub.n}명 결과가 학생 사이트에 보이고 있어요.` : '아직 학생들에게 결과를 보여 주지 않고 있어요.';
+    $('#pOn').textContent = pub ? '지금 결과로 다시 공개' : '결과 공개하기';
+    $('#pOff').disabled = !pub;
+    const now = summarize(votes, api.now());
+    if (pub && !sameSummary(pub, now) && !syncing) {
+      syncing = true;
+      api.setPublic(now).catch(fail).finally(() => { syncing = false; });
+    }
     $('#over').innerHTML = n > total
       ? `<div class="notice warn">응답이 학생 수(${total}명)보다 ${n - total}개 많아요. 누군가 다른 기기나 브라우저로 여러 번 응답했을 수 있어요.</div>` : '';
 
