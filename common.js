@@ -97,9 +97,10 @@ export function setupChrome(subtitle) {
 export const loadingHtml = '<p class="sub" style="text-align:center;padding:48px 0">불러오는 중…</p>';
 
 /* ---------------- 조사 기간 · 상태 ---------------- */
-// settings = { open: 스위치, start: 시작 시각(ms), end: 마감 시각(ms) }
+// settings = { open: 스위치, start: 시작 시각(ms), end: 마감 시각(ms), done: 결과를 열어 조사가 끝남 }
 export function pollStatus(settings, now = Date.now()) {
   const s = settings || {};
+  if (s.done) return { state: 'ended', done: true }; // 결과를 열면 조사는 끝이에요
   if (!s.open) return { state: 'closed' };
   if (s.start && now < s.start) return { state: 'before', at: s.start };
   if (s.end && now >= s.end) return { state: 'ended', at: s.end };
@@ -170,6 +171,7 @@ async function makeFirebase() {
     setOpen: v => D.set(r('settings/open'), v),
     setSchedule: (start, end) => D.update(r('settings'), { start: start || null, end: end || null }),
     setReveal: on => D.set(r('admin/reveal'), on ? { at: D.serverTimestamp() } : null),
+    setDone: on => D.set(r('settings/done'), on ? true : null),
     clearVotes: () => D.set(r('votes'), null),
     saveCandidate: (race, n, data) => D.set(r(`candidates/${race}/${n}`), data),
     setPoster: (id, dataUrl) => D.set(r('posters/' + id), dataUrl),
@@ -233,6 +235,7 @@ function makeDemo() {
       save();
     },
     async setReveal(on) { load().reveal = on ? { at: Date.now() } : null; save(); },
+    async setDone(on) { const s = load().settings; if (on) s.done = true; else delete s.done; save(); },
     async clearVotes() { load().votes = {}; save(); },
     async saveCandidate(race, n, data) { const d = load(); (d.candidates[race] = d.candidates[race] || {})[n] = data; save(); },
     async setPoster(pid, url) {
