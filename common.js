@@ -124,7 +124,48 @@ export function fmtLeft(ms) {
 /* ---------------- 저장소 (Firebase / 데모) ----------------
    학생은 화면에 보이지 않는 "익명 로그인"으로 브라우저마다 고유 번호(uid)를 받고,
    votes/{uid} 에 한 번만 쓸 수 있어요. uid 는 이름·학번과 연결되지 않아요. */
-export async function createApi() { return DEMO ? makeDemo() : makeFirebase(); }
+// 저장소에 candidates.json 이 있으면 그 후보 정보(이름·공약·포스터)를 모두에게 고정으로 보여 줘요.
+// 관리자가 데이터베이스에 따로 저장한 값이 있으면 그 값이 먼저예요.
+const POSTER_SRC = /^(data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+|posters\/[\w.-]+\.(png|jpe?g|webp|gif))$/;
+async function loadFixed() {
+  try {
+    const res = await fetch('candidates.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return { candidates: {}, posters: {} };
+    const j = await res.json();
+    const candidates = {}, posters = {};
+    RACES.forEach(r => NUMS.forEach(n => {
+      const c = j?.candidates?.[r.id]?.[n];
+      if (c && typeof c.name === 'string') {
+        candidates[r.id] = candidates[r.id] || {};
+        candidates[r.id][n] = { name: c.name.slice(0, 30), pledge: typeof c.pledge === 'string' ? c.pledge.slice(0, 80) : '' };
+      }
+      const p = j?.posters?.[posterId(r.id, n)];
+      if (typeof p === 'string' && POSTER_SRC.test(p)) posters[posterId(r.id, n)] = p;
+    }));
+    return { candidates, posters };
+  } catch { return { candidates: {}, posters: {} }; }
+}
+function mergeCands(fixed, own) {
+  const out = {};
+  RACES.forEach(r => NUMS.forEach(n => {
+    const v = own?.[r.id]?.[n] || fixed?.[r.id]?.[n];
+    if (v) { out[r.id] = out[r.id] || {}; out[r.id][n] = v; }
+  }));
+  return out;
+}
+export async function createApi() {
+  const [api, fixed] = await Promise.all([DEMO ? makeDemo() : makeFirebase(), loadFixed()]);
+  const base = { ...api };
+  return Object.assign(api, {
+    fixed,
+    async getCandidates() { return mergeCands(fixed.candidates, await base.getCandidates()); },
+    async getPosters() { return { ...fixed.posters, ...(await base.getPosters()) }; },
+    watch(cb, onErr) {
+      return base.watch(st => cb({ ...st, ownPosters: st.posters || {},
+        candidates: mergeCands(fixed.candidates, st.candidates), posters: { ...fixed.posters, ...(st.posters || {}) } }), onErr);
+    },
+  });
+}
 
 async function makeFirebase() {
   const V = 'https://www.gstatic.com/firebasejs/10.12.2/';

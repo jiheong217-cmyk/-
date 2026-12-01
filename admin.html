@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201b"></script>
-<script src="vendor/qrcode.js?v=20261201b"></script>
+<script src="config.js?v=20261201c"></script>
+<script src="vendor/qrcode.js?v=20261201c"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201b">
+<link rel="stylesheet" href="style.css?v=20261201c">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel } from './common.js?v=20261201b'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel } from './common.js?v=20261201c'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -379,6 +379,24 @@ function reportHtml(st, now) {
       <ul>${cautionItems(votes, st.settings).map(t => `<li>${t}</li>`).join('')}</ul></section>
   </div>`;
 }
+// 지금 보이는 후보 정보(이름·공약·포스터)를 candidates.json 파일로 내려받아요.
+function exportCandidates(st) {
+  const candidates = {}, posters = {};
+  RACES.forEach(r => NUMS.forEach(n => {
+    const c = st.candidates?.[r.id]?.[n];
+    candidates[r.id] = candidates[r.id] || {};
+    candidates[r.id][n] = { name: (c?.name || '').trim(), pledge: (c?.pledge || '').trim() };
+    if (st.posters?.[posterId(r.id, n)]) posters[posterId(r.id, n)] = st.posters[posterId(r.id, n)];
+  }));
+  const blank = RACES.flatMap(r => NUMS.filter(n => !candidates[r.id][n].name).map(n => `${r.title} ${n}번`));
+  if (blank.length && !confirm(`이름이 비어 있는 후보가 있어요: ${blank.join(', ')}\n그래도 내보낼까요?`)) return;
+  const json = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), candidates, posters }, null, 1);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = 'candidates.json';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000);
+}
 function downloadCsv(st) {
   const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = [['번호', '응답 시각', '학년', '성별', ...RACES.map(r => r.title)]];
@@ -461,6 +479,13 @@ function renderDashboard(email) {
 
     <h2 class="sec-title">후보 관리</h2>
     <p class="tiny" style="margin:-6px 4px 14px">이름, 공약, 포스터를 바꾸면 학생 사이트에 바로 반영돼요. 포스터는 자동으로 크기를 줄여서 올려요.</p>
+    <section class="card export-row">
+      <div>
+        <b>후보 정보 고정하기</b>
+        <p class="tiny" style="margin:4px 0 0">${DEMO ? '지금은 데모 모드라 여기서 넣은 후보 정보가 <b>이 브라우저에만</b> 저장돼요. ' : ''}아래 버튼으로 <code>candidates.json</code> 파일을 받아 GitHub 저장소 맨 위 폴더에 올리면, 모든 사람에게 같은 후보 정보가 보여요.</p>
+      </div>
+      <button class="btn sm" id="exportCands" type="button">후보 정보 파일로 내보내기</button>
+    </section>
     <div class="editors" id="editors"></div>
 
     <h2 class="sec-title">조사 기간</h2>
@@ -515,6 +540,7 @@ function renderDashboard(email) {
   // 결과가 담긴 보고서와 CSV도 결과를 연 뒤에만 쓸 수 있어요.
   $('#prReport').onclick = () => state?.reveal && printNow(reportHtml(state, api.now()), 'report');
   $('#csv').onclick = () => state?.reveal && downloadCsv(state);
+  $('#exportCands').onclick = () => state && exportCandidates(state);
 
   // 조사 기간
   const sMsg = (t, bad) => { $('#sMsg').textContent = t; $('#sMsg').classList.toggle('bad', !!bad); };
@@ -652,7 +678,7 @@ function renderDashboard(email) {
     renderResults();
     fillPosters(st.posters);
     document.querySelectorAll('.editor').forEach(ed => {
-      const has = !!st.posters[posterId(ed.dataset.race, ed.dataset.n)];
+      const has = !!st.ownPosters[posterId(ed.dataset.race, ed.dataset.n)]; // 고정 파일의 포스터는 여기서 지울 수 없어요
       $('.rm', ed).disabled = !has || ed.dataset.busy === '1';
       $('.up', ed).textContent = has ? '포스터 바꾸기' : '포스터 올리기';
     });
@@ -702,7 +728,7 @@ function renderDashboard(email) {
             : '올리지 못했어요: ' + (e?.code || e?.message || e), true);
         }
         busy(false);
-        $('.rm', ed).disabled = !state?.posters?.[id];
+        $('.rm', ed).disabled = !state?.ownPosters?.[id];
       };
       $('.rm', ed).onclick = async () => {
         if (!confirm('이 포스터를 지울까요?')) return;
