@@ -9,6 +9,9 @@ export const RACES = [
 export const NUMS = ['1', '2'];
 export const GRADES = ['1', '2', '3'];
 export const GENDERS = [{ id: 'm', label: '남학생' }, { id: 'f', label: '여학생' }];
+// 학번은 숫자만 남겨요 (예: '2-03-15' → '20315')
+export const normSid = s => String(s || '').replace(/\D/g, '');
+export const SID_RE = /^[0-9]{3,8}$/;
 export const genderLabel = id => GENDERS.find(x => x.id === id)?.label || '-';
 export const DEMO = !String(C.firebaseConfig.apiKey || '').trim();
 
@@ -195,15 +198,22 @@ async function makeFirebase() {
     now: () => Date.now() + offset,
     async getSettings() { return (await val('settings')) || {}; },
     async hasVoted() { return (await D.get(r('votes/' + await voterId()))).exists(); },
-    async submit(b) { return D.set(r('votes/' + await voterId()), { ...b, ts: D.serverTimestamp() }); },
+    // 학번 인증을 쓰면 '학번 사용 표시(used)'와 '응답(votes)'을 한 번에 함께 저장해요.
+    // 두 기록에는 서로의 정보가 없어서, 누가 누구를 골랐는지 이어 붙일 수 없어요.
+    async submit(b, sid) {
+      const uid = await voterId(), vote = { ...b, ts: D.serverTimestamp() };
+      if (sid) return D.update(D.ref(db), { ['used/' + sid]: true, ['votes/' + uid]: vote });
+      return D.set(r('votes/' + uid), vote);
+    },
+    async checkStudent(sid) { return (await D.get(r('roster/' + sid))).val() === true; },
     async getCandidates() { return (await val('candidates')) || {}; },
     async getPosters() { return (await val('posters')) || {}; },
     onAuth(cb) { A.onAuthStateChanged(auth, u => cb(u && !u.isAnonymous ? u.email : null)); },
     login: (email, pw) => A.signInWithEmailAndPassword(auth, email, pw),
     logout: () => A.signOut(auth),
     watch(cb, onErr) {
-      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', reveal: 'admin/reveal' };
-      const keys = Object.keys(paths), st = {};
+      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', reveal: 'admin/reveal', roster: 'roster', used: 'used' };
+      const keys = Object.keys(paths), st = {}, OPTIONAL = ['roster', 'used'];
       let ready = 0;
       const offs = keys.map(k => {
         let first = true;
@@ -211,7 +221,12 @@ async function makeFirebase() {
           st[k] = k === 'reveal' ? s.val() : (s.val() || {});
           if (first) { first = false; ready++; }
           if (ready === keys.length) cb({ ...st });
-        }, onErr);
+        }, e => {
+          // 학번 명단(roster)·참여 기록(used)은 새 규칙이 있어야 읽을 수 있어요.
+          // 규칙을 아직 안 바꿨으면 빈 값으로 두고 나머지 화면은 그대로 써요.
+          if (OPTIONAL.includes(k)) { st[k] = {}; if (first) { first = false; ready++; } if (ready === keys.length) cb({ ...st }); return; }
+          onErr(e);
+        });
       });
       return () => offs.forEach(f => f());
     },
@@ -219,7 +234,9 @@ async function makeFirebase() {
     setSchedule: (start, end) => D.update(r('settings'), { start: start || null, end: end || null }),
     setReveal: on => D.set(r('admin/reveal'), on ? { at: D.serverTimestamp() } : null),
     setDone: on => D.set(r('settings/done'), on ? true : null),
-    clearVotes: () => D.set(r('votes'), null),
+    clearVotes: () => D.update(D.ref(db), { votes: null, used: null }),
+    saveRoster: list => D.set(r('roster'), list.length ? Object.fromEntries(list.map(s => [s, true])) : null),
+    setRequireId: on => D.set(r('settings/requireId'), on ? true : null),
     saveCandidate: (race, n, data) => D.set(r(`candidates/${race}/${n}`), data),
     setPoster: (id, dataUrl) => D.set(r('posters/' + id), dataUrl),
   };
@@ -227,7 +244,7 @@ async function makeFirebase() {
 
 function makeDemo() {
   const KEY = 'cheoram-poll-demo';
-  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, reveal: null };
+  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, reveal: null, roster: {}, used: {} };
   const listeners = new Set();
   const load = () => {
     try {
@@ -255,11 +272,15 @@ function makeDemo() {
     now: () => Date.now(),
     async getSettings() { return { ...load().settings }; },
     async hasVoted() { return !!load().votes[id]; },
-    async submit(b) {
+    async submit(b, sid) {
       const d = load();
-      if (pollStatus(d.settings).state !== 'open' || d.votes[id]) throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' });
+      d.used = d.used || {}; d.roster = d.roster || {};
+      if (pollStatus(d.settings).state !== 'open' || d.votes[id] || (sid && (!d.roster[sid] || d.used[sid])))
+        throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' });
+      if (sid) d.used[sid] = true;
       d.votes[id] = { ...b, ts: Date.now() }; save();
     },
+    async checkStudent(sid) { return !!(load().roster || {})[sid]; },
     async getCandidates() { return load().candidates; },
     async getPosters() { return load().posters; },
     onAuth(cb) { authCb = cb; cb(user); },
@@ -270,7 +291,7 @@ function makeDemo() {
     },
     async logout() { user = null; try { sessionStorage.removeItem(KEY + '-user'); } catch {} authCb?.(null); },
     watch(cb) {
-      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, reveal: d.reveal }); };
+      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, reveal: d.reveal, roster: { ...(d.roster || {}) }, used: { ...(d.used || {}) } }); };
       listeners.add(f); f();
       return () => listeners.delete(f);
     },
@@ -283,7 +304,9 @@ function makeDemo() {
     },
     async setReveal(on) { load().reveal = on ? { at: Date.now() } : null; save(); },
     async setDone(on) { const s = load().settings; if (on) s.done = true; else delete s.done; save(); },
-    async clearVotes() { load().votes = {}; save(); },
+    async clearVotes() { const d = load(); d.votes = {}; d.used = {}; save(); },
+    async saveRoster(list) { load().roster = Object.fromEntries(list.map(s => [s, true])); save(); },
+    async setRequireId(on) { const s = load().settings; if (on) s.requireId = true; else delete s.requireId; save(); },
     async saveCandidate(race, n, data) { const d = load(); (d.candidates[race] = d.candidates[race] || {})[n] = data; save(); },
     async setPoster(pid, url) {
       const d = load(), prev = d.posters[pid];

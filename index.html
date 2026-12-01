@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>철암중학교 회장, 부회장 선거 여론조사</title>
-<script src="config.js?v=20261201i"></script>
+<script src="config.js?v=20261201j"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201i">
+<link rel="stylesheet" href="style.css?v=20261201j">
 </head>
 <body>
 <main id="app" class="wrap">
@@ -30,7 +30,7 @@
 
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, genderLabel, $, esc, createApi, setupChrome, loadingHtml,
-         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft } from './common.js?v=20261201i'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft, normSid, SID_RE } from './common.js?v=20261201j'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome();
 const app = $('#app');
@@ -90,10 +90,14 @@ const HERO_ART = `<svg class="hero-art" viewBox="0 0 220 220" aria-hidden="true"
   <path d="M60 104V40a10 10 0 0 1 10-10h80a10 10 0 0 1 10 10v64"/>
   <path d="M84 70l18 18 36-38"/>
   <path d="M70 138h80"/></svg>`;
-function stepsHtml(i, label) {
-  return `<div class="steps-wrap"><div class="steps" role="img" aria-label="3단계 중 ${i}단계">
-    ${[1, 2, 3].map(k => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
-    <span class="step-label">${i} / 3 · ${label}</span></div>`;
+// 학번 인증을 쓰면 '학번 → 학년 → 성별 → 후보' 4단계, 아니면 3단계예요.
+const useId = () => !!settings.requireId;
+const stepOf = name => ({ id: 1, grade: 2, gender: 3, ballot: 4 }[name] - (useId() ? 0 : 1));
+function stepsHtml(name, label) {
+  const i = stepOf(name), total = useId() ? 4 : 3;
+  return `<div class="steps-wrap"><div class="steps" role="img" aria-label="${total}단계 중 ${i}단계">
+    ${Array.from({ length: total }, (_, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('')}</div>
+    <span class="step-label">${i} / ${total} · ${label}</span></div>`;
 }
 
 // 조사 목적 안내 (문구는 config.js 의 PURPOSE 에서 바꿔요)
@@ -120,7 +124,7 @@ async function renderIntro(failed = false, refetch = false) {
       ${HERO_ART}
       <span class="chip on-dark"><i class="dot"></i>익명 여론조사</span>
       <h1>${esc(C.TITLE)}</h1>
-      <p class="sub">학년과 성별을 고른 뒤, 부문마다 지지하는 후보를 한 명씩 골라 주세요.</p>
+      <p class="sub">${useId() ? '학번을 확인하고 ' : ''}학년과 성별을 고른 뒤, 부문마다 지지하는 후보를 한 명씩 골라 주세요.</p>
     </section>
     <section class="card stack lift">${statusHtml(failed)}</section>
     ${purposeHtml()}
@@ -144,7 +148,51 @@ async function renderIntro(failed = false, refetch = false) {
       <li>한 사람이 한 번만 응답해 주세요. 같은 기기에서는 한 번만 제출돼요.</li>
       <li>결과는 실제 선거 결과와 다를 수 있어요.</li>
     </ul>`;
-  $('#go')?.addEventListener('click', renderGrade);
+  $('#go')?.addEventListener('click', () => useId() ? renderStudentId() : renderGrade());
+}
+
+/* 2-0. 학번 확인 (학번 인증을 켰을 때만) */
+let sid = '';
+function renderStudentId(err = '') {
+  screen = 'sid';
+  window.scrollTo(0, 0);
+  app.innerHTML = `
+    <section class="hero">
+      ${stepsHtml('id', '학번 확인')}
+      <h1>학번을 입력해 주세요</h1>
+      <p class="sub">한 사람이 한 번만 참여하도록 확인하는 데만 쓰여요.</p>
+    </section>
+    <form class="card stack" id="sidForm" autocomplete="off">
+      <div class="field"><label for="sid">학번</label>
+        <input id="sid" class="input sid-input" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="예: 20315" value="${esc(sid)}" aria-describedby="sidErr"></div>
+      <p class="err" id="sidErr" role="alert">${esc(err)}</p>
+      <button class="btn block lg" id="sidGo">다음 ${ICON.arrow}</button>
+    </form>
+    <section class="anon-note">
+      <h3>${ICON.lock} 누가 누구를 골랐는지는 밝혀지지 않아요</h3>
+      <ul>
+        <li>학번은 <b>명단에 있는 학생인지, 이미 참여했는지</b>만 확인해요.</li>
+        <li>'이 학번이 참여함'이라는 기록과 '어떤 후보를 골랐는지'라는 응답은 <b>따로 저장되고 서로 연결되지 않아요.</b> 응답에는 학번이 들어가지 않아요.</li>
+        <li>그래서 학번으로 인증해도 <b>관리자와 선거관리위원회도 누가 누구를 골랐는지 알 수 없어요.</b></li>
+      </ul>
+    </section>
+    <button class="link-btn" id="back">← 처음으로</button>`;
+  const input = $('#sid'), errEl = $('#sidErr'), go = $('#sidGo');
+  input.addEventListener('input', () => { errEl.textContent = ''; });
+  $('#back').onclick = () => renderIntro();
+  $('#sidForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = normSid(input.value);
+    if (!SID_RE.test(v)) { errEl.textContent = '학번을 숫자로 정확히 입력해 주세요.'; input.focus(); return; }
+    go.disabled = true;
+    let ok = false;
+    try { ok = await api.checkStudent(v); } catch { errEl.textContent = '확인하지 못했어요. 잠시 후 다시 시도해 주세요.'; go.disabled = false; return; }
+    go.disabled = false;
+    if (!ok) { errEl.textContent = '명단에 없는 학번이에요. 다시 확인해 주세요.'; input.select(); return; }
+    sid = v;
+    renderGrade();
+  });
+  if (!sid) input.focus();
 }
 
 /* 2. 학년 선택 */
@@ -153,16 +201,16 @@ function renderGrade() {
   window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="hero">
-      ${stepsHtml(1, '학년')}
+      ${stepsHtml('grade', '학년')}
       <h1>몇 학년인가요?</h1>
       <p class="sub">학년별 결과를 살펴보는 데만 쓰여요.</p>
     </section>
     <div class="grades">
       ${GRADES.map(g => `<button class="grade-btn" data-g="${g}">${g}<small>학년</small></button>`).join('')}
     </div>
-    <button class="link-btn" id="back" style="margin-top:16px">← 처음으로</button>`;
+    <button class="link-btn" id="back" style="margin-top:16px">← ${useId() ? '학번 다시 입력하기' : '처음으로'}</button>`;
   app.querySelectorAll('.grade-btn').forEach(b => b.onclick = () => renderGender(b.dataset.g));
-  $('#back').onclick = () => renderIntro();
+  $('#back').onclick = () => useId() ? renderStudentId() : renderIntro();
 }
 
 /* 3. 성별 선택 */
@@ -171,7 +219,7 @@ function renderGender(g) {
   window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="hero">
-      ${stepsHtml(2, `성별 · ${g}학년`)}
+      ${stepsHtml('gender', `성별 · ${g}학년`)}
       <h1>성별을 골라 주세요</h1>
       <p class="sub">성별에 따른 결과를 살펴보는 데만 쓰여요.</p>
     </section>
@@ -190,7 +238,7 @@ function renderBallot(g, s) {
   window.scrollTo(0, 0);
   app.innerHTML = `
     <section class="hero">
-      ${stepsHtml(3, `후보 선택 · ${g}학년 ${genderLabel(s)}`)}
+      ${stepsHtml('ballot', `후보 선택 · ${g}학년 ${genderLabel(s)}`)}
       <h1>지지하는 후보를 골라 주세요</h1>
       <p class="sub">세 부문에서 한 명씩 고르면 제출할 수 있어요. 사진을 누르면 포스터를 크게 볼 수 있어요.</p>
     </section>
@@ -234,6 +282,7 @@ function confirmBallot(ballot) {
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="mt">
       <h2 id="mt">이대로 제출할까요?</h2>
       <ul class="sum">
+        ${useId() ? '<li><span>학번 확인</span><b>완료 (응답과 연결되지 않아요)</b></li>' : ''}
         <li><span>학년 · 성별</span><b>${ballot.g}학년 · ${genderLabel(ballot.s)}</b></li>
         ${RACES.map(r => `<li><span>${esc(r.title)}</span><b>기호 ${ballot[r.id]}번 ${esc(candName(cands, r.id, ballot[r.id]))}</b></li>`).join('')}
       </ul>
@@ -252,7 +301,7 @@ function confirmBallot(ballot) {
   yes.onclick = async () => {
     yes.disabled = true; yes.textContent = '보내는 중…';
     try {
-      await api.submit({ g: ballot.g, s: ballot.s, ...Object.fromEntries(RACES.map(r => [r.id, ballot[r.id]])) });
+      await api.submit({ g: ballot.g, s: ballot.s, ...Object.fromEntries(RACES.map(r => [r.id, ballot[r.id]])) }, useId() ? sid : null);
       close(); renderDone(false);
     } catch {
       let voted = false;
@@ -260,6 +309,11 @@ function confirmBallot(ballot) {
       close();
       if (voted) return renderDone(true);
       if (status().state !== 'open') return renderIntro();
+      if (useId()) {
+        let inRoster = true;
+        try { inRoster = await api.checkStudent(sid); } catch {}
+        return renderStudentId(inRoster ? '이 학번은 이미 참여했어요. 한 사람이 한 번만 참여할 수 있어요.' : '명단에 없는 학번이에요. 다시 확인해 주세요.');
+      }
       alert('제출하지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
   };

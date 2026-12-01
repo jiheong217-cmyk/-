@@ -17,6 +17,10 @@
         ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
         ".validate": "newData.isNumber()"
       },
+      "requireId": {
+        ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
+        ".validate": "newData.isBoolean()"
+      },
       "done": {
         ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
         ".validate": "newData.isBoolean()"
@@ -54,6 +58,24 @@
       ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
       "$id": {
         ".validate": "$id.matches(/^(p|v|v2)_[12]$/) && newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 1500000"
+      }
+    },
+
+    "roster": {
+      ".read": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
+      ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
+      "$sid": {
+        ".read": "auth != null",
+        ".validate": "$sid.matches(/^[0-9]{3,8}$/) && newData.val() == true"
+      }
+    },
+
+    "used": {
+      ".read": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
+      ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com' && !newData.exists()",
+      "$sid": {
+        ".write": "auth != null && !data.exists() && newData.val() == true && root.child('roster').child($sid).val() == true && !root.child('votes').child(auth.uid).exists() && newData.parent().parent().child('votes').child(auth.uid).exists() && root.child('settings').child('open').val() == true && root.child('settings').child('done').val() != true && (!root.child('settings').child('start').exists() || now >= root.child('settings').child('start').val()) && (!root.child('settings').child('end').exists() || now < root.child('settings').child('end').val())",
+        ".validate": "newData.val() == true"
       }
     },
 

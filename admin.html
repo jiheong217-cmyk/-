@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261201i"></script>
-<script src="vendor/qrcode.js?v=20261201i"></script>
+<script src="config.js?v=20261201j"></script>
+<script src="vendor/qrcode.js?v=20261201j"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201i">
+<link rel="stylesheet" href="style.css?v=20261201j">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel } from './common.js?v=20261201i'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261201j'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -204,7 +204,9 @@ function cautionItems(votes, settings) {
       : moe === 0 ? '전체 학생이 모두 응답해서 표본 오차는 없지만, 실제 투표에서 마음이 바뀔 수 있어요.'
       : `오차범위는 95% 신뢰수준에서 <b>±${r1(moe)}%p</b>예요. 두 후보 차이가 오차범위의 2배(${r1(2 * moe)}%p)보다 작으면 <b>접전</b>이라 순위를 단정할 수 없어요.`,
     '학년·성별로 나눈 결과는 인원이 적어 <b>오차가 훨씬 크고</b>, 누가 골랐는지 짐작될 수 있으니 공개하지 마세요.',
-    '같은 기기에서는 한 번만 응답할 수 있지만, 다른 기기나 브라우저로 여러 번 응답한 경우를 완전히 막지는 못해요.',
+    settings?.requireId
+      ? '학번 인증으로 한 학번당 한 번만 응답할 수 있어요. 다만 학번은 비밀번호가 아니라서 다른 사람의 학번으로 대신 응답한 경우까지 완전히 막지는 못해요.'
+      : '같은 기기에서는 한 번만 응답할 수 있지만, 다른 기기나 브라우저로 여러 번 응답한 경우를 완전히 막지는 못해요.',
     '결과는 <b>실제 투표가 끝난 뒤에</b> 공개하고, 여론조사와 실제 투표 결과의 수학적·통계적·사회적 차이를 분석하는 데 써요. 특정 후보에게 유리하게 알리거나 선거운동에 쓰지 마세요.',
     `조사 방법: 웹사이트 익명 응답(이름·학번 없음)${period ? ` · 조사 기간: ${period}` : ''}`,
   ];
@@ -350,7 +352,7 @@ function posterHtml(url, settings) {
     ${period ? `<p class="pp-period">조사 기간 · ${period}</p>` : ''}
     <div class="pp-qr">${qrSvg(url)}</div>
     <p class="pp-url">${esc(url)}</p>
-    <ol class="pp-steps"><li>휴대폰 카메라로 QR 코드를 찍어요</li><li>학년과 성별을 골라요</li><li>회장, 부회장, 2학년 부회장 후보를 한 명씩 골라 제출해요</li></ol>
+    <ol class="pp-steps"><li>휴대폰 카메라로 QR 코드를 찍어요</li><li>${settings?.requireId ? '학번을 확인하고 ' : ''}학년과 성별을 골라요</li><li>회장, 부회장, 2학년 부회장 후보를 한 명씩 골라 제출해요</li></ol>
     <p class="pp-note">이름이나 학번은 묻지 않아요 · 한 사람이 한 번만 참여해 주세요 · 실제 투표와 관계없는 참고용 여론조사예요</p>
   </div>`;
 }
@@ -506,6 +508,22 @@ function renderDashboard(email) {
     <div id="demoImport"></div>
     <div class="editors" id="editors"></div>
 
+    <h2 class="sec-title">학번 인증</h2>
+    <section class="card">
+      <div class="pub-row">
+        <div><span id="idState" class="pill off">꺼짐</span><p class="tiny" id="idInfo" style="margin:4px 0 0"></p></div>
+        <div class="row-btns"><button class="btn sm" id="idOn" type="button">학번 인증 켜기</button><button class="btn ghost sm" id="idOff" type="button">끄기</button></div>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label for="roster">참여할 학생의 학번 명단</label>
+        <textarea id="roster" class="input roster" rows="4" placeholder="예) 10101 10102 10103 … (띄어쓰기·줄바꿈·쉼표로 구분)" spellcheck="false"></textarea>
+      </div>
+      <div class="row-btns" style="margin-top:10px"><button class="btn sm" id="rosterSave" type="button">명단 저장</button></div>
+      <p class="msg" id="rosterMsg" aria-live="polite"></p>
+      <p class="tiny" style="margin:10px 0 0">학번은 <b>명단에 있는지, 이미 참여했는지</b>만 확인해요. '이 학번이 참여함' 기록과 '누구를 골랐는지' 응답은 따로 저장되어 서로 연결되지 않아요.
+        그래서 이 화면에서도 학번별 응답은 볼 수 없고, 참여한 학번 수만 보여요. 학번은 비밀번호가 아니라서, 다른 사람의 학번을 아는 학생이 대신 응답하는 것까지는 막지 못해요.</p>
+    </section>
+
     <h2 class="sec-title">조사 기간</h2>
     <section class="card">
       <p class="tiny" style="margin:0 0 12px">시작·마감 시각을 정하면 그 시간에만 응답을 받아요. 학생 화면에 남은 시간이 보여요. 비워 두면 위의 열기/닫기 버튼으로만 정해요.</p>
@@ -595,8 +613,33 @@ function renderDashboard(email) {
     $('#copy').textContent = '복사됨';
     setTimeout(() => { $('#copy').textContent = '복사'; }, 1500);
   };
+  // 학번 인증
+  const rMsg = (t, bad) => { $('#rosterMsg').textContent = t; $('#rosterMsg').classList.toggle('bad', !!bad); };
+  $('#rosterSave').onclick = async () => {
+    const raw = $('#roster').value.split(/[\s,;]+/).map(normSid).filter(Boolean);
+    const bad = raw.filter(x => !SID_RE.test(x));
+    if (bad.length) return rMsg(`학번 형식이 아닌 값이 있어요: ${bad.slice(0, 5).join(', ')}`, true);
+    const list = [...new Set(raw)].sort();
+    if (!list.length && !confirm('명단을 비울까요? 학번 인증도 함께 꺼져요.')) return;
+    try {
+      await api.saveRoster(list);
+      if (!list.length) await api.setRequireId(false);
+      $('#roster').value = list.join(' ');
+      rMsg(list.length ? `명단 ${list.length}명을 저장했어요.${raw.length !== list.length ? ` (겹친 학번 ${raw.length - list.length}개는 하나로 합쳤어요)` : ''}` : '명단을 비웠어요.');
+    } catch (e) { rMsg('저장하지 못했어요: ' + (e?.code || e?.message || e), true); }
+  };
+  $('#idOn').onclick = async () => {
+    if (!Object.keys(state?.roster || {}).length) return rMsg('먼저 학번 명단을 저장해 주세요.', true);
+    try { await api.setRequireId(true); rMsg('학번 인증을 켰어요. 학생은 학번을 확인한 뒤에 응답할 수 있어요.'); } catch (e) { fail(e); }
+  };
+  $('#idOff').onclick = async () => {
+    if (!confirm('학번 인증을 끌까요? 학번 없이 기기당 1번만 응답하게 돼요.')) return;
+    try { await api.setRequireId(false); rMsg('학번 인증을 껐어요.'); } catch (e) { fail(e); }
+  };
+  let rosterFilled = false;
+
   $('#clrVotes').onclick = async () => {
-    if (!confirm('응답을 모두 지우고 처음부터 다시 시작할까요?\n결과는 다시 가려지고, 끝난 조사도 다시 열 수 있게 돼요. 되돌릴 수 없어요.')) return;
+    if (!confirm('응답을 모두 지우고 처음부터 다시 시작할까요?\n결과는 다시 가려지고, 끝난 조사도 다시 열 수 있게 돼요. 학번 참여 기록도 지워져요(명단은 남아요). 되돌릴 수 없어요.')) return;
     try { await api.clearVotes(); await api.setReveal(false); await api.setDone(false); } catch (e) { fail(e); }
   };
 
@@ -681,6 +724,13 @@ function renderDashboard(email) {
     $('#sGrades').innerHTML = GRADES.map(g => `<span>${g}학년 <b>${votes.filter(v => v.g === g).length}</b></span>`).join('');
     $('#sGenders').innerHTML = GENDERS.map(x => `<span>${x.label.replace('학생', '')} <b>${votes.filter(v => v.s === x.id).length}</b></span>`).join('');
     paintStatus(st);
+    // 학번 인증 상태
+    const R = Object.keys(st.roster || {}).length, Uu = Object.keys(st.used || {}).length, idOn = !!st.settings.requireId;
+    $('#idState').className = 'pill ' + (idOn ? 'on' : 'off');
+    $('#idState').textContent = idOn ? '학번 인증 켜짐' : '꺼짐';
+    $('#idInfo').textContent = `명단 ${R}명 · 학번으로 참여한 학생 ${Uu}명`;
+    $('#idOn').disabled = idOn; $('#idOff').disabled = !idOn;
+    if (!rosterFilled) { $('#roster').value = Object.keys(st.roster || {}).sort().join(' '); rosterFilled = true; }
     if (!schedFilled) { $('#sStart').value = toLocalInput(st.settings.start); $('#sEnd').value = toLocalInput(st.settings.end); schedFilled = true; }
 
     // 결과 열림 상태
@@ -691,8 +741,11 @@ function renderDashboard(email) {
     $('#prReport').disabled = $('#csv').disabled = !rv;
     $('#pOn').disabled = !!rv;
     $('#pOff').disabled = !rv;
-    $('#over').innerHTML = n > total
-      ? `<div class="notice warn">응답이 학생 수(${total}명)보다 ${n - total}개 많아요. 누군가 다른 기기나 브라우저로 여러 번 응답했을 수 있어요.</div>` : '';
+    const usedN = Object.keys(st.used || {}).length;
+    $('#over').innerHTML = (n > total
+      ? `<div class="notice warn">응답이 학생 수(${total}명)보다 ${n - total}개 많아요. 누군가 다른 기기나 브라우저로 여러 번 응답했을 수 있어요.</div>` : '')
+      + (st.settings.requireId && n > usedN
+      ? `<div class="notice warn">학번 인증을 켰는데 응답(${n}개)이 학번 참여 수(${usedN}명)보다 많아요. 학번 인증을 켜기 전에 들어온 응답이거나, 정상 경로가 아닌 응답일 수 있어요.</div>` : '');
 
     renderResults();
     fillPosters(st.posters);

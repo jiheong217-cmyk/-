@@ -660,3 +660,12 @@ h3 { font-size: 16px; margin: 0; letter-spacing: -.01em; }
 .pp-promise ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pp-promise li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
 .pp-promise svg { width: 16px; height: 16px; margin-top: 3px; fill: none; stroke: var(--ok); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 학번 확인 */
+.sid-input { font-size: 26px; font-weight: 800; letter-spacing: .12em; text-align: center; font-variant-numeric: tabular-nums; }
+.anon-note { margin: 18px 0 8px; padding: 16px 18px; border-radius: 16px; background: var(--ok-soft); }
+.anon-note h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--ok); margin: 0 0 8px; }
+.anon-note h3 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.anon-note ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; color: var(--text); }
+.anon-note li + li { margin-top: 4px; }
+textarea.roster { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; resize: vertical; line-height: 1.6; }
