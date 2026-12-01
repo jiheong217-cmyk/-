@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>철암중학교 회장, 부회장 선거 여론조사</title>
-<script src="config.js?v=20261201y"></script>
+<script src="config.js?v=20261201z"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201y">
+<link rel="stylesheet" href="style.css?v=20261201z">
 </head>
 <body>
 <main id="app" class="wrap">
@@ -30,7 +30,7 @@
 
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, genderLabel, $, esc, createApi, setupChrome, loadingHtml,
-         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft, normSid, SID_RE } from './common.js?v=20261201y'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft, normSid, SID_RE } from './common.js?v=20261201z'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome();
 const app = $('#app');
@@ -53,20 +53,28 @@ async function start() {
 }
 const status = () => pollStatus(settings, api.now());
 
-// 30초마다 남은 시간을 고치고, 시작·마감 시각이 지나면 첫 화면을 다시 그려요.
-let lastState = null;
-setInterval(() => {
+// 첫 화면에 있는 동안 15초마다 조사 상태를 다시 받아 와요.
+// 관리자가 '조사 시작'을 누르거나 학번 인증을 켜면, 새로고침하지 않아도 바로 바뀌어요.
+let lastState = null, lastId = null, checking = false;
+async function recheck() {
+  if (screen !== 'intro' || checking || !api) return;
+  checking = true;
+  let ok = true;
+  try { settings = await api.getSettings(); } catch { ok = false; }
+  checking = false;
   if (screen !== 'intro') return;
-  const st = status();
-  if (st.state !== lastState) return renderIntro(false, true);
+  if (lastState === null) return ok ? start() : undefined; // 처음에 연결 못 했으면, 연결되면 처음부터 다시
+  if (ok && (status().state !== lastState || useId() !== lastId)) return renderIntro();
   const left = $('#left');
   if (left) left.textContent = left.dataset.end ? fmtLeft(Number(left.dataset.end) - api.now()) : fmtLeft(Number(left.dataset.start) - api.now());
-}, 30000);
+}
+setInterval(recheck, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) recheck(); });
 
 function statusHtml(failed) {
   if (failed) return '<div class="notice">서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</div>';
   const st = status();
-  lastState = st.state;
+  lastState = st.state; lastId = useId();
   if (st.state === 'open') return `<button class="btn block lg" id="go">여론조사 참여하기</button>
     <p class="facts-line">소요 시간 약 1분 · 무기명 · 1인 1회</p>
     ${st.end ? `<p class="period">마감 ${fmtDate(st.end)} (남은 시간 <b id="left" data-end="${st.end}">${fmtLeft(st.end - api.now())}</b>)</p>` : ''}`;
@@ -310,10 +318,22 @@ function confirmBallot(ballot) {
   yes.focus();
   yes.onclick = async () => {
     yes.disabled = true; yes.textContent = '보내는 중…';
+    // 인터넷이 느리면 보낼 수 있을 때까지 기다려요 (창을 닫지 않으면 연결되는 대로 제출돼요)
+    const slow = setTimeout(() => { yes.textContent = '연결을 기다리는 중…'; }, 8000);
+    // 응답하는 동안 관리자가 조사를 닫거나 학번 인증을 켰을 수 있어서, 보내기 직전에 한 번 더 확인해요
+    try { settings = await api.getSettings(); } catch {}
+    if (status().state !== 'open') { clearTimeout(slow); close(); return renderIntro(); }
+    if (useId() && !sid) { clearTimeout(slow); close(); return renderStudentId('학번 확인 절차가 추가되었습니다. 학번을 입력해 주세요.'); }
     try {
       await api.submit({ g: ballot.g, s: ballot.s, ...Object.fromEntries(RACES.map(r => [r.id, ballot[r.id]])) }, useId() ? sid : null);
-      close(); renderDone(false);
-    } catch {
+      clearTimeout(slow); close(); renderDone(false);
+    } catch (e) {
+      clearTimeout(slow);
+      // 권한 거절이 아닌 오류(인터넷 등)는 이미 참여한 학번으로 오해하지 않게 다시 시도하게 해요
+      if (!/permission/i.test(String(e?.code || e?.message || e))) {
+        yes.disabled = false; yes.textContent = '제출하기';
+        return alert('제출하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 제출해 주세요.');
+      }
       let voted = false;
       try { [settings, voted] = await Promise.all([api.getSettings(), api.hasVoted()]); } catch {}
       close();
