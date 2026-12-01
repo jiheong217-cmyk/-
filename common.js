@@ -77,13 +77,13 @@ export function setupChrome(subtitle) {
   const bar = document.createElement('header');
   bar.className = 'brandbar';
   bar.innerHTML = `<div class="in">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <span class="mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <rect x="3" y="11" width="18" height="10" rx="2" fill="currentColor" opacity=".25"/>
       <rect x="3" y="11" width="18" height="10" rx="2" stroke="currentColor" stroke-width="1.8"/>
       <path d="M8 11V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V11" stroke="currentColor" stroke-width="1.8"/>
       <path d="m9.6 7.2 1.7 1.7 3.2-3.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M7 15h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-    </svg>
+    </svg></span>
     <span>${esc(C.SITE_NAME)}</span>${subtitle ? `<em>${esc(subtitle)}</em>` : ''}</div>`;
   document.body.prepend(bar);
   if (DEMO) {
