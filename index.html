@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>철암중학교 회장, 부회장 선거 여론조사</title>
-<script src="config.js?v=20261201za"></script>
+<script src="config.js?v=20261201zb"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261201za">
+<link rel="stylesheet" href="style.css?v=20261201zb">
 </head>
 <body>
 <main id="app" class="wrap">
@@ -30,7 +30,7 @@
 
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, genderLabel, $, esc, createApi, setupChrome, loadingHtml,
-         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft, normSid, SID_RE } from './common.js?v=20261201za'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft, normSid, SID_RE } from './common.js?v=20261201zb'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome();
 const app = $('#app');
@@ -77,6 +77,7 @@ function statusHtml(failed) {
   lastState = st.state; lastId = useId();
   if (st.state === 'open') return `<button class="btn block lg" id="go">여론조사 참여하기</button>
     <p class="facts-line">소요 시간 약 1분 · 무기명 · 1인 1회</p>
+    <p class="facts-line">결과는 실제 투표가 끝나기 전까지 관리자도 확인하지 않습니다.</p>
     ${st.end ? `<p class="period">마감 ${fmtDate(st.end)} (남은 시간 <b id="left" data-end="${st.end}">${fmtLeft(st.end - api.now())}</b>)</p>` : ''}`;
   if (st.state === 'before') return `<div class="notice">조사는 <b>${fmtDate(st.at)}</b>에 시작합니다.<br>
     (시작까지 <span id="left" data-start="${st.at}">${fmtLeft(st.at - api.now())}</span>)</div>`;
@@ -124,7 +125,7 @@ function purposeHtml() {
     ['조사 대상', `철암중학교 재학생 ${C.TOTAL_STUDENTS}명`],
     ['조사 기간', period],
     ['조사 방법', `온라인 무기명 응답 (1인 1회${useId() ? ', 학번 확인' : ''})`],
-    ['결과 공개', '실제 투표 종료 후 공개'],
+    ['결과 공개', '실제 투표 종료 후 공개 <span class="pp-strong">(그 전까지는 관리자도 결과를 확인하지 않습니다)</span>'],
   ];
   return `<section class="card purpose" aria-labelledby="pp-title">
     <h2 id="pp-title">조사 개요</h2>
@@ -193,6 +194,7 @@ function renderStudentId(err = '') {
         <li>학번은 <b>명단 포함 여부와 중복 참여 여부</b>만 확인합니다.</li>
         <li>참여 기록과 응답 내용은 <b>별도로 저장되며 서로 연결되지 않습니다.</b> 응답에는 학번이 기록되지 않습니다.</li>
         <li>따라서 <b>관리자와 선거관리위원회도 누가 어떤 후보를 선택했는지 알 수 없습니다.</b></li>
+        <li>조사 결과는 관리자 화면에서도 가려져 있으며, <b>실제 투표가 끝나기 전까지 관리자 누구도 확인하지 않습니다.</b></li>
       </ul>
     </section>
     <button class="link-btn" id="back">← 처음으로</button>`;
@@ -305,7 +307,7 @@ function confirmBallot(ballot) {
         <li><span>학년 · 성별</span><b>${ballot.g}학년 · ${genderLabel(ballot.s)}</b></li>
         ${RACES.map(r => `<li><span>${esc(r.title)}</span><b>기호 ${ballot[r.id]}번 ${esc(candName(cands, r.id, ballot[r.id]))}</b></li>`).join('')}
       </ul>
-      <p class="tiny" style="margin:0 0 14px">제출한 뒤에는 수정할 수 없습니다.</p>
+      <p class="tiny" style="margin:0 0 14px">제출한 뒤에는 수정할 수 없습니다. 결과는 실제 투표가 끝나기 전까지 관리자도 확인하지 않습니다.</p>
       <div class="row">
         <button class="btn ghost" id="mNo">다시 선택</button>
         <button class="btn" id="mYes">제출하기</button>

@@ -118,7 +118,7 @@ export function setupChrome(subtitle) {
   foot.className = 'site-foot';
   foot.innerHTML = `<div class="in"><b>${esc(C.SITE_NAME.replace('철암중 ', '철암중학교 '))}</b>
     <span>학생회 선거 여론조사 · 학습용 참고 조사</span>
-    <span>응답은 익명으로 처리되며, 결과는 실제 투표가 끝난 뒤 공개합니다.</span></div>`;
+    <span>응답은 익명으로 처리되며, 결과는 실제 투표가 끝나기 전까지 관리자도 확인하지 않습니다.</span></div>`;
   document.body.appendChild(foot);
   initLightbox();
 }
