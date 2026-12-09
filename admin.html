@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자 · 철암중 선거관리위원회</title>
-<script src="config.js?v=20261209c"></script>
-<script src="vendor/qrcode.js?v=20261209c"></script>
+<script src="config.js?v=20261209d"></script>
+<script src="vendor/qrcode.js?v=20261209d"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261209c">
+<link rel="stylesheet" href="style.css?v=20261209d">
 </head>
 <body>
 <main id="app" class="wrap wide">
@@ -34,7 +34,7 @@
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, DEMO, $, esc, createApi, setupChrome, loadingHtml,
          candName, candPledge, posterId, posterSlot, fillPosters, setPosterCache,
-         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261209c'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         pollStatus, fmtDate, fmtLeft, genderLabel, normSid, SID_RE } from './common.js?v=20261209d'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome('관리자');
 const app = $('#app');
@@ -203,7 +203,7 @@ function cautionItems(votes, settings) {
     moe === null ? '아직 응답이 없어서 오차범위를 계산할 수 없어요.'
       : moe === 0 ? '전체 학생이 모두 응답해서 표본 오차는 없지만, 실제 투표에서 마음이 바뀔 수 있어요.'
       : `오차범위는 95% 신뢰수준에서 <b>±${r1(moe)}%p</b>예요. 두 후보 차이가 오차범위의 2배(${r1(2 * moe)}%p)보다 작으면 <b>접전</b>이라 순위를 단정할 수 없어요.`,
-    '학년·성별로 나눈 결과는 인원이 적어 <b>오차가 훨씬 크고</b>, 누가 골랐는지 짐작될 수 있어요. 학생 사이트에 공개할 때는 응답 5명 미만 그룹을 자동으로 가려요.',
+    '학년·성별로 나눈 결과는 인원이 적어 <b>오차가 훨씬 크고</b>, 누가 골랐는지 짐작될 수 있어요. 학생 사이트에 공개하면 학년별·성별 결과가 모두 보여요.',
     settings?.requireId
       ? '학번 인증으로 한 학번당 한 번만 응답할 수 있어요. 다만 학번은 비밀번호가 아니라서 다른 사람의 학번으로 대신 응답한 경우까지 완전히 막지는 못해요.'
       : '같은 기기에서는 한 번만 응답할 수 있지만, 다른 기기나 브라우저로 여러 번 응답한 경우를 완전히 막지는 못해요.',
@@ -1020,7 +1020,7 @@ function renderDashboard(email) {
   };
   // 학생 사이트에 결과 공개: 합계만 따로 저장해요 (부문별·학년별·성별 득표수, 5명씩 묶은 추이, 실제 투표 결과). 개별 응답은 공개하지 않아요.
   let pubNote = '';
-  const PUB_MIN = 5; // 이보다 응답이 적은 그룹은 학생 사이트에 공개하지 않아요
+  const PUB_MIN = 5; // 추이 그래프를 이 인원 단위로 묶어요 (응답 순서가 드러나지 않게)
   const pubDeny = e => {
     pubNote = /permission/i.test(String(e?.code || e?.message || e))
       ? '공개하지 못했어요. 결과 공개 칸이 들어간 새 Firebase 규칙을 붙여 넣어야 해요 (Realtime Database → 규칙 → 게시).'
@@ -1034,22 +1034,12 @@ function renderDashboard(email) {
       const a = act?.[r.id], a1 = Math.max(0, Math.floor(+a?.[1] || 0)), a2 = Math.max(0, Math.floor(+a?.[2] || 0)), inv = Math.max(0, Math.floor(+a?.invalid || 0));
       if (a1 + a2 > 0) actual[r.id] = { 1: a1, 2: a2, ...(inv ? { invalid: inv } : {}) };
     });
-    // 학년별·성별 결과: 응답 5명 미만 그룹은 가려요. 가린 그룹을 다른 그룹과 전체로 빼서 알아낼 수 없도록,
-    // 같은 기준(학년 / 성별) 안에서 가린 인원 합이 5명이 될 때까지 작은 그룹을 더 가려요.
+    // 학년별·성별 결과: 모든 그룹을 공개해요 (관리자가 결정). 학년×성별 결과는 공개하지 않아요.
     const groups = {};
-    const dims = [GRADES.map(g => ({ id: 'g' + g, test: v => v.g === g })), GENDERS.map(x => ({ id: x.id, test: v => v.s === x.id }))];
-    dims.forEach(list => {
-      const info = list.map(d => ({ id: d.id, vs: votes.filter(d.test) }));
-      const hidden = new Set(info.filter(x => x.vs.length < PUB_MIN).map(x => x.id));
-      const hiddenN = () => info.filter(x => hidden.has(x.id)).reduce((s, x) => s + x.vs.length, 0);
-      while (hiddenN() > 0 && hiddenN() < PUB_MIN && hidden.size < info.length)
-        hidden.add(info.filter(x => !hidden.has(x.id)).sort((a, b) => a.vs.length - b.vs.length)[0].id);
-      info.forEach(({ id, vs }) => {
-        const o = { n: vs.length };
-        if (hidden.has(id)) o.small = true;
-        else RACES.forEach(r => { const t = tally(vs, r.id); o[r.id] = { 1: t.c[1], 2: t.c[2] }; });
-        groups[id] = o;
-      });
+    [...GRADES.map(g => ({ id: 'g' + g, test: v => v.g === g })), ...GENDERS.map(x => ({ id: x.id, test: v => v.s === x.id }))].forEach(d => {
+      const vs = votes.filter(d.test), o = { n: vs.length };
+      RACES.forEach(r => { const t = tally(vs, r.id); o[r.id] = { 1: t.c[1], 2: t.c[2] }; });
+      groups[d.id] = o;
     });
     // 추이: 응답이 5명씩 쌓일 때마다의 기호 1번 누적 득표 (시각은 넣지 않아요).
     // 마지막 묶음이 5명보다 적으면 그 앞 점을 빼서, 전체 결과와 빼기로 몇 명의 선택이 드러나지 않게 해요.
@@ -1070,7 +1060,7 @@ function renderDashboard(email) {
     if (!state?.reveal) return;
     const msg = state.pub
       ? '학생 사이트에 공개한 결과를 지금 내용으로 새로 고칠까요?\n(나중에 넣은 실제 투표 결과도 함께 반영돼요)'
-      : '학생 사이트에 여론조사 결과를 공개할까요?\n\n실제 학생회 투표가 끝났는지 꼭 확인해 주세요.\n\n공개되는 내용: 부문별 득표율(막대·원형·추이·표), 학년별·성별 결과, 실제 투표 비교(입력했다면)\n응답 5명 미만 그룹은 누가 골랐는지 짐작되지 않게 가려요. 학년×성별 결과와 개별 응답은 공개하지 않아요.';
+      : '학생 사이트에 여론조사 결과를 공개할까요?\n\n실제 학생회 투표가 끝났는지 꼭 확인해 주세요.\n\n공개되는 내용: 부문별 득표율(막대·원형·추이·표), 학년별·성별 결과(모든 그룹), 실제 투표 비교(입력했다면)\n인원이 적은 그룹이나 한 후보만 고른 그룹은 누가 골랐는지 짐작될 수 있어요. 학년×성별 결과와 개별 응답은 공개하지 않아요.';
     if (!confirm(msg)) return;
     pubNote = '';
     try { await api.setPublic(publicPayload(state)); } catch (e) { pubDeny(e); }
@@ -1192,7 +1182,7 @@ function renderDashboard(email) {
       ? (picked ? `<b>${picked}</b> 학생 ${votes.length}명의 결과예요.` : '전체 학생의 결과예요. 위에서 학년과 성별을 골라 나눠 볼 수 있어요.')
         + (view === 'trend' ? ' 선은 응답이 쌓일 때마다의 누적 지지율이고, 마우스를 올리면 그때의 비율이 보여요.' : '')
         + (small ? ' <span class="small-n">인원이 적어 누가 골랐는지 짐작될 수 있으니 공개하지 마세요.</span>' : '')
-      : '학년·성별로 나눈 결과는 인원이 적어 누가 골랐는지 짐작될 수 있어요. 학생 사이트에는 응답 5명 이상인 학년별·성별 결과만 공개되고, 학년×성별 결과는 공개하지 않아요.';
+      : '학년·성별로 나눈 결과는 인원이 적어 누가 골랐는지 짐작될 수 있어요. 학생 사이트에는 학년별·성별 결과가 모두 공개되고, 학년×성별 결과는 공개하지 않아요.';
     const draw = { bar: viewBar, donut: viewDonut, trend: viewTrend, compare: viewCompare, table: viewTable }[view];
     $('#results').className = 'results' + (view === 'compare' || view === 'table' ? ' wide-cards' : '');
     $('#results').innerHTML = RACES.map(r => {
