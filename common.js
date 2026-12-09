@@ -145,6 +145,22 @@ export function fmtLeft(ms) {
   return d ? `${d}일 ${h}시간` : h ? `${h}시간 ${mm}분` : `${mm}분`;
 }
 
+/* ---------------- 공개용 결과 계산 ----------------
+   전교생 N명 중 n명이 응답했을 때의 오차범위(95% 신뢰수준, 유한 모집단 보정, %p) */
+export function moePct(n, N) {
+  if (!n) return null;
+  if (n >= N) return 0;
+  return 1.96 * Math.sqrt(0.25 / n) * Math.sqrt((N - n) / (N - 1)) * 100;
+}
+// 한 부문의 득표(c1, c2)로 득표율·1위·우세/접전/동률을 계산해요 (관리자 화면의 예측과 같은 기준)
+export function summarizeRace(c1, c2, N) {
+  const n = c1 + c2;
+  if (!n) return { n, state: 'none' };
+  const p = { 1: c1 / n * 100, 2: c2 / n * 100 }, gap = Math.abs(p[1] - p[2]), moe = moePct(n, N);
+  if (c1 === c2) return { n, p, gap, moe, state: 'tie' };
+  return { n, p, gap, moe, lead: c1 > c2 ? '1' : '2', state: gap > 2 * moe ? 'clear' : 'close' };
+}
+
 /* ---------------- 결과 열기 ----------------
    결과는 학생 사이트에 공개하지 않아요. 관리자 화면에서도 "결과 열기"를 누르기 전까지 가려요.
    열림 표시(admin/reveal)는 관리자만 읽을 수 있는 곳에 저장해요. */
@@ -231,23 +247,25 @@ async function makeFirebase() {
     async checkStudent(sid) { return (await D.get(r('roster/' + sid))).val() === true; },
     async getCandidates() { return (await val('candidates')) || {}; },
     async getPosters() { return (await val('posters')) || {}; },
+    // 학생 사이트에 공개한 결과 (전체 결과만). 규칙이 아직 없거나 공개 전이면 null
+    async getPublic() { try { return await val('public/results'); } catch { return null; } },
     onAuth(cb) { A.onAuthStateChanged(auth, u => cb(u && !u.isAnonymous ? u.email : null)); },
     login: (email, pw) => A.signInWithEmailAndPassword(auth, email, pw),
     logout: () => A.signOut(auth),
     watch(cb, onErr) {
-      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', reveal: 'admin/reveal', roster: 'roster', used: 'used', actual: 'admin/actual' };
-      const keys = Object.keys(paths), st = {}, OPTIONAL = ['roster', 'used', 'actual'];
+      const paths = { votes: 'votes', settings: 'settings', candidates: 'candidates', posters: 'posters', reveal: 'admin/reveal', roster: 'roster', used: 'used', actual: 'admin/actual', pub: 'public/results' };
+      const keys = Object.keys(paths), st = {}, OPTIONAL = ['roster', 'used', 'actual', 'pub'], NULLABLE = ['reveal', 'actual', 'pub'];
       let ready = 0;
       const offs = keys.map(k => {
         let first = true;
         return D.onValue(r(paths[k]), s => {
-          st[k] = (k === 'reveal' || k === 'actual') ? s.val() : (s.val() || {}); // 없으면 null 로 두는 값들
+          st[k] = NULLABLE.includes(k) ? s.val() : (s.val() || {}); // 없으면 null 로 두는 값들
           if (first) { first = false; ready++; }
           if (ready === keys.length) cb({ ...st });
         }, e => {
           // 학번 명단(roster)·참여 기록(used)은 새 규칙이 있어야 읽을 수 있어요.
           // 규칙을 아직 안 바꿨으면 빈 값으로 두고 나머지 화면은 그대로 써요.
-          if (OPTIONAL.includes(k)) { st[k] = k === 'actual' ? null : {}; if (first) { first = false; ready++; } if (ready === keys.length) cb({ ...st }); return; }
+          if (OPTIONAL.includes(k)) { st[k] = NULLABLE.includes(k) ? null : {}; if (first) { first = false; ready++; } if (ready === keys.length) cb({ ...st }); return; }
           onErr(e);
         });
       });
@@ -257,6 +275,7 @@ async function makeFirebase() {
     setSchedule: (start, end) => D.update(r('settings'), { start: start || null, end: end || null }),
     setReveal: on => D.set(r('admin/reveal'), on ? { at: D.serverTimestamp() } : null),
     setActual: obj => D.set(r('admin/actual'), obj || null), // 실제 투표 결과 (관리자만)
+    setPublic: obj => D.set(r('public/results'), obj ? { ...obj, at: D.serverTimestamp() } : null), // 학생 사이트 공개
     setDone: on => D.set(r('settings/done'), on ? true : null),
     clearVotes: () => D.update(D.ref(db), { votes: null, used: null }),
     saveRoster: list => D.set(r('roster'), list.length ? Object.fromEntries(list.map(s => [s, true])) : null),
@@ -268,7 +287,7 @@ async function makeFirebase() {
 
 function makeDemo() {
   const KEY = 'cheoram-poll-demo';
-  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, reveal: null, roster: {}, used: {}, actual: null };
+  let mem = { votes: {}, settings: { open: true }, candidates: {}, posters: {}, reveal: null, roster: {}, used: {}, actual: null, public: null };
   const listeners = new Set();
   const load = () => {
     try {
@@ -307,6 +326,7 @@ function makeDemo() {
     async checkStudent(sid) { return !!(load().roster || {})[sid]; },
     async getCandidates() { return load().candidates; },
     async getPosters() { return load().posters; },
+    async getPublic() { return load().public || null; },
     onAuth(cb) { authCb = cb; cb(user); },
     async login(email) {
       user = email || 'demo';
@@ -315,7 +335,7 @@ function makeDemo() {
     },
     async logout() { user = null; try { sessionStorage.removeItem(KEY + '-user'); } catch {} authCb?.(null); },
     watch(cb) {
-      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, reveal: d.reveal, roster: { ...(d.roster || {}) }, used: { ...(d.used || {}) }, actual: d.actual || null }); };
+      const f = () => { const d = load(); cb({ votes: { ...d.votes }, settings: { ...d.settings }, candidates: { ...d.candidates }, posters: { ...d.posters }, reveal: d.reveal, roster: { ...(d.roster || {}) }, used: { ...(d.used || {}) }, actual: d.actual || null, pub: d.public || null }); };
       listeners.add(f); f();
       return () => listeners.delete(f);
     },
@@ -328,6 +348,7 @@ function makeDemo() {
     },
     async setReveal(on) { load().reveal = on ? { at: Date.now() } : null; save(); },
     async setActual(obj) { load().actual = obj || null; save(); },
+    async setPublic(obj) { load().public = obj ? { ...obj, at: Date.now() } : null; save(); },
     async setDone(on) { const s = load().settings; if (on) s.done = true; else delete s.done; save(); },
     async clearVotes() { const d = load(); d.votes = {}; d.used = {}; save(); },
     async saveRoster(list) { load().roster = Object.fromEntries(list.map(s => [s, true])); save(); },

@@ -1236,3 +1236,22 @@ textarea.roster { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, mo
 .pz-compare .pz-tag { opacity: 0; transition: opacity .4s; }
 .pz-shown .pz-compare .pz-tag { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .pz-cdot.act { transition: none; } .pz-compare .pz-tag { opacity: 1; } }
+
+/* 학생 사이트에 공개한 여론조사 결과 */
+.pub-res h2 { margin: 0; }
+.pub-res .pr-meta { margin: 4px 0 6px; }
+.pr-race { padding: 14px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; }
+.pr-race h3 { margin: 0 0 8px; font-size: 16px; }
+.pr-row { display: grid; grid-template-columns: minmax(0, 9em) 1fr auto auto; gap: 8px; align-items: center; font-size: 14px; margin: 7px 0; }
+.pr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-row.lead .pr-name { font-weight: 800; }
+.pr-bar { height: 12px; border-radius: 99px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.pr-bar i { display: block; height: 100%; border-radius: 99px; }
+.pr-bar i.k1 { background: var(--c1); }
+.pr-bar i.k2 { background: var(--c2); }
+.pr-pct { min-width: 3.4em; text-align: right; }
+.pr-cnt { min-width: 2.8em; text-align: right; font-size: 12px; color: var(--muted); }
+.pr-verdict { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.pr-act { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.pr-notes { margin: 14px 0 0; padding: 12px 0 0 18px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+#sPubInfo.bad { color: var(--warn); }

@@ -49,6 +49,36 @@
       "$other": { ".validate": false }
     },
 
+    "public": {
+      ".read": true,
+      "results": {
+        ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
+        ".validate": "newData.hasChildren(['at', 'n', 'N', 'races'])",
+        "at": { ".validate": "newData.val() == now" },
+        "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+        "N": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000" },
+        "races": {
+          "$race": {
+            ".validate": "$race.matches(/^(p|v|v2)$/) && newData.hasChildren(['1', '2'])",
+            "1": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "2": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "$other": { ".validate": false }
+          }
+        },
+        "actual": {
+          "$race": {
+            ".validate": "$race.matches(/^(p|v|v2)$/) && newData.hasChildren(['1', '2'])",
+            "1": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "2": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "invalid": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      },
+      "$other": { ".validate": false }
+    },
+
     "candidates": {
       ".read": true,
       ".write": "auth != null && auth.token.email.toLowerCase() == 'admin@example.com'",
