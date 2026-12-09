@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>철암중학교 회장, 부회장 선거 여론조사</title>
-<script src="config.js?v=20261209a"></script>
+<script src="config.js?v=20261209c"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-<link rel="stylesheet" href="style.css?v=20261209a">
+<link rel="stylesheet" href="style.css?v=20261209c">
 </head>
 <body>
 <main id="app" class="wrap">
@@ -30,7 +30,7 @@
 
 <script type="module">
 import { C, RACES, NUMS, GRADES, GENDERS, genderLabel, $, esc, createApi, setupChrome, loadingHtml,
-         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft, normSid, SID_RE, moePct, summarizeRace } from './common.js?v=20261209a'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
+         candName, candPledge, posterSlot, fillPosters, pollStatus, fmtDate, fmtLeft, normSid, SID_RE, moePct, summarizeRace } from './common.js?v=20261209c'; // 업데이트할 때 v= 값을 바꾸면 예전 파일이 섞이지 않아요
 
 setupChrome();
 const app = $('#app');
@@ -138,42 +138,175 @@ function purposeHtml() {
   </section>`;
 }
 
-/* 공개된 여론조사 결과 (관리자가 '학생 사이트에 공개'를 누른 뒤에만, 전체 결과만) */
+/* 공개된 여론조사 결과 (관리자가 '학생 사이트에 공개'를 누른 뒤에만)
+   보기: 막대 · 원형 · 추이 · 학년·성별 · 실제 투표 비교 · 표 (모두 합계만, 응답 5명 미만 그룹은 가림) */
 const r1 = x => Math.round(x * 10) / 10;
 const pctOf = (k, n) => (n ? r1(k / n * 100) : 0);
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + r1(Math.abs(v));
+const TAG = { clear: '우세', close: '접전', tie: '동률' };
+const PVIEWS = [['bar', '막대'], ['donut', '원형'], ['trend', '추이'], ['group', '학년·성별'], ['actual', '실제 투표 비교'], ['table', '표']];
+const GROUP_LABEL = [['g1', '1학년'], ['g2', '2학년'], ['g3', '3학년'], ['m', '남학생'], ['f', '여학생']];
+let pview = 'bar';
+
+const pubN = () => pub.N || C.TOTAL_STUDENTS;
+const cnt = (c, k) => +c?.[k] || 0;
+const nm = (race, k) => `기호 ${k}번 ${candName(cands, race, k)}`;
+const raceSum = race => { const c = pub.races?.[race]; return summarizeRace(cnt(c, 1), cnt(c, 2), pubN()); };
+// 실제 투표와 비교 (기호 1번 득표율 기준)
+function actualOf(race) {
+  const a = pub.actual?.[race], a1 = cnt(a, 1), a2 = cnt(a, 2), at = a1 + a2;
+  const s = raceSum(race);
+  if (!at || !s.p) return null;
+  const ap = { 1: a1 / at * 100, 2: a2 / at * 100 }, aLead = a1 === a2 ? null : (a1 > a2 ? '1' : '2');
+  const hit = s.lead ? s.lead === aLead : !aLead, err = Math.abs(s.p[1] - ap[1]);
+  return { s, a1, a2, at, ap, aLead, hit, err, within: s.moe === 0 ? err === 0 : err <= s.moe, invalid: cnt(a, 'invalid') };
+}
+const hasActual = () => RACES.some(r => actualOf(r.id));
+const verdictHtml = (race, s) => s.state === 'none' ? '<span>응답이 없습니다.</span>'
+  : s.state === 'tie' ? '<span class="pd-tag tie">동률</span><span>두 후보의 지지가 같았습니다.</span>'
+  : `<span class="pd-tag ${s.state}">${TAG[s.state]}</span><span>${esc(nm(race, s.lead))} 후보가 ${r1(s.gap)}%p 앞섰습니다.${s.state === 'close' ? ' 오차범위 안의 차이라 순위를 단정할 수 없습니다.' : ''}</span>`;
+// 두 후보를 한 줄에 나눠 그리는 막대 (안에 % 표시)
+const split = (p1, p2) => `<span class="pr-split" aria-hidden="true">
+  <i class="k1" style="width:${p1}%">${p1 >= 14 ? r1(p1) + '%' : ''}</i><i class="k2" style="width:${p2}%">${p2 >= 14 ? r1(p2) + '%' : ''}</i></span>`;
+
+function viewBar() {
+  return RACES.map(r => {
+    const c = pub.races[r.id], s = raceSum(r.id), A = actualOf(r.id);
+    return `<div class="pr-race"><h3>${esc(r.title)}</h3>
+      ${NUMS.map(k => `<div class="pr-row${s.lead === k ? ' win' : ''}"><span class="pr-name">${esc(nm(r.id, k))}</span>
+        <span class="pr-bar" aria-hidden="true"><i class="k${k}" style="width:${s.p ? s.p[k] : 0}%"></i></span>
+        <b class="pr-pct">${s.p ? r1(s.p[k]) : 0}%</b><span class="pr-cnt">${cnt(c, k)}명</span></div>`).join('')}
+      <p class="pr-verdict">${verdictHtml(r.id, s)}</p>
+      ${A ? `<p class="pr-act">실제 투표: 기호 1번 ${r1(A.ap[1])}% · 기호 2번 ${r1(A.ap[2])}% → <b>${A.hit ? '예측 적중' : '예측과 다름'}</b></p>` : ''}</div>`;
+  }).join('');
+}
+
+function viewDonut() {
+  return `<div class="pr-donuts">${RACES.map(r => {
+    const s = raceSum(r.id), p1 = s.p ? s.p[1] : 0, k = s.lead || '1';
+    return `<div class="pr-dcard"><h3>${esc(r.title)}</h3>
+      <div class="pr-donut" role="img" aria-label="${esc(r.title)}: 기호 1번 ${r1(p1)}%, 기호 2번 ${r1(100 - p1)}%"
+        style="background:conic-gradient(var(--c1) 0 ${p1}%, var(--c2) ${p1}% 100%)">
+        <span><b>${s.p ? r1(s.p[k]) : 0}%</b><small>${s.lead ? `기호 ${k}번` : s.state === 'tie' ? '동률' : '응답 없음'}</small></span></div>
+      <ul class="pr-legend">${NUMS.map(kk => `<li><i class="k${kk}"></i>${esc(nm(r.id, kk))} <b>${s.p ? r1(s.p[kk]) : 0}%</b></li>`).join('')}</ul>
+      <p class="pr-dv">${s.state === 'none' ? '' : `<span class="pd-tag ${s.state}">${TAG[s.state]}</span>`}</p></div>`;
+  }).join('')}</div>`;
+}
+
+// 추이: 응답이 5명씩 쌓일 때마다의 누적 지지율 (마지막 점은 최종 결과)
+function viewTrend() {
+  const t = pub.trend, step = t.step, n = pub.n || 0, W = 320, H = 130, L = 30, R = 10, T = 10, B = 24;
+  return RACES.map(r => {
+    const pts = (t[r.id] ? Object.values(t[r.id]) : []).map((c1, i) => ({ k: (i + 1) * step, p: (+c1 || 0) / ((i + 1) * step) * 100 }));
+    const s = raceSum(r.id); if (s.p) pts.push({ k: n, p: s.p[1] });
+    if (pts.length < 2) return '';
+    const x = k => L + (k - pts[0].k) / Math.max(1, n - pts[0].k) * (W - L - R), y = p => T + (100 - p) / 100 * (H - T - B);
+    const line = (f, cls) => `<polyline class="${cls}" points="${pts.map(q => `${r1(x(q.k))},${r1(y(f(q.p)))}`).join(' ')}"/>`;
+    return `<div class="pr-race"><h3>${esc(r.title)}</h3>
+      <svg class="pr-trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(r.title)} 누적 지지율 추이: 최종 기호 1번 ${r1(pts[pts.length - 1].p)}%">
+        ${[0, 50, 100].map(v => `<line class="${v === 50 ? 'mid' : 'grid'}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+        ${line(p => p, 'k1')}${line(p => 100 - p, 'k2')}
+        ${pts.map(q => `<circle class="k1" cx="${r1(x(q.k))}" cy="${r1(y(q.p))}" r="2.6"><title>응답 ${q.k}명일 때 기호 1번 ${r1(q.p)}%</title></circle>`).join('')}
+        <text x="${L}" y="${H - 6}">응답 ${pts[0].k}명</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${n}명 (최종)</text>
+      </svg>
+      <ul class="pr-legend inline">${NUMS.map(k => `<li><i class="k${k}"></i>${esc(nm(r.id, k))} <b>${s.p ? r1(s.p[k]) : 0}%</b></li>`).join('')}</ul></div>`;
+  }).join('') + `<p class="pr-hint">응답이 ${step}명씩 쌓일 때마다의 누적 지지율이에요. 개인의 응답 시각이 드러나지 않도록 ${step}명 단위로만 보여 줘요.</p>`;
+}
+
+function viewGroup() {
+  const g = pub.groups;
+  return RACES.map(r => `<div class="pr-race"><h3>${esc(r.title)}</h3>
+    <div class="pr-gkey"><span><i class="k1"></i>${esc(nm(r.id, 1))}</span><span><i class="k2"></i>${esc(nm(r.id, 2))}</span></div>
+    ${GROUP_LABEL.map(([id, label], i) => {
+      const o = g[id], sep = i === 3 ? ' sep' : '';
+      if (!o) return '';
+      if (o.small || !o[r.id]) return `<div class="pr-grow${sep}"><span class="pr-gname">${label}</span><span class="pr-gn">${o.n}명</span><span class="pr-ghid">${o.n >= 5 ? '작은 그룹 보호를 위해 함께 가렸어요' : '응답이 적어 공개하지 않아요'}</span></div>`;
+      const c1 = cnt(o[r.id], 1), c2 = cnt(o[r.id], 2), t = c1 + c2;
+      return `<div class="pr-grow${sep}"><span class="pr-gname">${label}</span><span class="pr-gn">${o.n}명</span>
+        ${t ? split(c1 / t * 100, c2 / t * 100) : '<span class="pr-ghid">응답 없음</span>'}</div>`;
+    }).join('')}</div>`).join('')
+    + `<p class="pr-hint">응답이 5명보다 적은 그룹은 누가 골랐는지 짐작될 수 있어 가렸어요. 전체 결과에서 다른 그룹을 빼서 알아낼 수 없도록, 필요하면 다른 그룹도 함께 가렸어요. 그룹별 결과는 인원이 적어 전체 결과보다 오차가 훨씬 커요.</p>`;
+}
+
+function viewActual() {
+  const rows = RACES.map(r => ({ r, A: actualOf(r.id) })).filter(x => x.A);
+  const hits = rows.filter(x => x.A.hit).length, within = rows.filter(x => x.A.within).length;
+  const avg = rows.reduce((s, x) => s + x.A.err, 0) / rows.length, N = pubN();
+  const voters = Math.max(...rows.map(x => x.A.at + x.A.invalid));
+  return `<div class="cmp-kpis">
+      <div><b>${hits} / ${rows.length}</b><span>1위 예측 적중</span></div>
+      <div><b>${r1(avg)}%p</b><span>평균 차이 (기호 1번 득표율)</span></div>
+      <div><b>${within} / ${rows.length}</b><span>실제 결과가 오차범위 안</span></div>
+      <div><b>${pctOf(pub.n || 0, N)}% → ${pctOf(voters, N)}%</b><span>여론조사 참여율 → 실제 투표율</span></div></div>
+    ${rows.map(({ r, A }) => {
+      const p1 = A.s.p[1], m = A.s.moe || 0, lo = Math.max(0, p1 - m), hi = Math.min(100, p1 + m);
+      return `<div class="pr-race"><div class="cmp-head"><h3>${esc(r.title)}</h3><span class="pd-tag ${A.hit ? 'clear' : 'close'}">${A.hit ? '예측 적중' : '예측 빗나감'}</span></div>
+        <div class="pr-cmp"><span class="pr-cl">여론조사</span>${split(A.s.p[1], A.s.p[2])}</div>
+        <div class="pr-cmp"><span class="pr-cl">실제 투표</span>${split(A.ap[1], A.ap[2])}</div>
+        <div class="cmp-axis" role="img" aria-label="기호 1번 득표율: 여론조사 ${r1(p1)}%, 실제 ${r1(A.ap[1])}%">
+          <span class="cmp-band" style="left:${lo}%;width:${hi - lo}%"></span><span class="cmp-mid"></span>
+          <span class="cmp-dot poll" style="left:${p1}%"></span><span class="cmp-dot act" style="left:${A.ap[1]}%"></span></div>
+        <div class="cmp-ends"><span>${esc(nm(r.id, 2))} 우세</span><span>50%</span><span>${esc(nm(r.id, 1))} 우세</span></div>
+        <p class="cmp-note">예측 1위 <b>${A.s.lead ? esc(nm(r.id, A.s.lead)) : '동률'}</b> → 실제 1위 <b>${A.aLead ? esc(nm(r.id, A.aLead)) : '동률'}</b>.
+          기호 1번 득표율 차이 ${r1(A.err)}%p로, 오차범위(±${r1(m)}%p) <b>${A.within ? '안' : '밖'}</b>이에요.${A.invalid ? ` 무효표 ${A.invalid}표.` : ''}</p></div>`;
+    }).join('')}
+    <p class="pr-hint">○ 여론조사 (띠: 오차범위) · ◆ 실제 투표 · 기호 1번 득표율 기준</p>
+    <div class="cmp-why"><h3>여론조사와 실제 결과가 다른 이유</h3>
+      <ol class="pp-list">${[
+        ['응답하지 않은 학생', '여론조사에 참여하지 않은 학생의 선택은 반영되지 않았어요.'],
+        ['마음의 변화', '조사 뒤 토론회나 선거운동을 보고 생각이 바뀌었을 수 있어요.'],
+        ['표본 오차', '응답 수가 적을수록 실제 결과와 차이가 커질 수 있어요.'],
+        ['응답의 솔직함', '여론조사에서는 실제 마음과 다르게 응답했을 수 있어요.'],
+        ['무효표·기권', '실제 투표의 무효표나 기권은 여론조사에 나타나지 않아요.'],
+      ].map(([t, d], i) => `<li><span class="pp-k">${'가나다라마'[i]}.</span><span><b>${t}:</b> ${d}</span></li>`).join('')}</ol></div>`;
+}
+
+function viewTable() {
+  const act = hasActual();
+  return `<div class="tbl-wrap"><table class="tbl pr-tbl"><thead><tr><th scope="col">부문 · 후보</th><th scope="col">여론조사</th>
+      ${act ? '<th scope="col">실제 투표</th><th scope="col">차이</th>' : ''}</tr></thead><tbody>
+    ${RACES.map(r => {
+      const c = pub.races[r.id], s = raceSum(r.id), A = actualOf(r.id);
+      return NUMS.map(k => `<tr><th scope="row">${k === '1' ? `<small>${esc(r.title)}</small><br>` : ''}${esc(nm(r.id, k))}${s.lead === k ? ' <span class="lead">1위</span>' : ''}</th>
+        <td>${s.p ? r1(s.p[k]) : 0}% <small>(${cnt(c, k)}명)</small></td>
+        ${act ? (A ? `<td>${r1(A.ap[k])}% <small>(${k === '1' ? A.a1 : A.a2}표)</small></td><td>${sgn(A.ap[k] - s.p[k])}%p</td>` : '<td>-</td><td>-</td>') : ''}</tr>`).join('');
+    }).join('')}
+    </tbody></table></div>
+    ${pub.groups ? `<h3 class="pr-sub">학년별·성별 응답 인원</h3><div class="tbl-wrap"><table class="tbl pr-tbl"><thead><tr><th scope="col">그룹</th><th scope="col">응답</th>
+      ${RACES.map(r => `<th scope="col">${esc(r.title)} (1번 : 2번)</th>`).join('')}</tr></thead><tbody>
+      ${GROUP_LABEL.map(([id, label]) => { const o = pub.groups[id]; if (!o) return '';
+        return `<tr><th scope="row">${label}</th><td>${o.n}명</td>${RACES.map(r => o.small || !o[r.id] ? '<td><small>비공개</small></td>'
+          : `<td>${cnt(o[r.id], 1)} : ${cnt(o[r.id], 2)}</td>`).join('')}</tr>`; }).join('')}
+      </tbody></table></div>` : ''}`;
+}
+
+const VIEW_FN = { bar: viewBar, donut: viewDonut, trend: viewTrend, group: viewGroup, actual: viewActual, table: viewTable };
+function pubViews() {
+  return PVIEWS.filter(([id]) => (id !== 'trend' || pub.trend) && (id !== 'group' || pub.groups) && (id !== 'actual' || hasActual()));
+}
 function resultsHtml() {
   lastPub = pub?.at || null;
   if (!pub?.races) return '';
-  const N = pub.N || C.TOTAL_STUDENTS, n = pub.n || 0, moe = moePct(n, N);
-  const TAG = { clear: '우세', close: '접전', tie: '동률' };
+  const N = pubN(), n = pub.n || 0, moe = moePct(n, N), views = pubViews();
+  if (!views.some(([id]) => id === pview)) pview = 'bar';
   return `<section class="card pub-res" aria-labelledby="pr-title">
     <h2 id="pr-title">여론조사 결과</h2>
     <p class="tiny pr-meta">응답 ${n}명 (전체 ${N}명 중 ${pctOf(n, N)}%)${moe === null ? '' : moe === 0 ? ' · 전원 응답' : ` · 오차범위 ±${r1(moe)}%p (95% 신뢰수준)`}</p>
-    ${RACES.map(r => {
-      const c = pub.races[r.id]; if (!c) return '';
-      const c1 = +c[1] || 0, c2 = +c[2] || 0, s = summarizeRace(c1, c2, N), cnt = { 1: c1, 2: c2 };
-      const nm = k => `기호 ${k}번 ${candName(cands, r.id, k)}`;
-      const verdict = s.state === 'none' ? '응답이 없습니다.'
-        : s.state === 'tie' ? `<span class="pd-tag tie">동률</span><span>두 후보의 지지가 같았습니다.</span>`
-        : `<span class="pd-tag ${s.state}">${TAG[s.state]}</span><span>${esc(nm(s.lead))} 후보가 ${r1(s.gap)}%p 앞섰습니다.${s.state === 'close' ? ' 오차범위 안의 차이라 순위를 단정할 수 없습니다.' : ''}</span>`;
-      const a = pub.actual?.[r.id], a1 = +a?.[1] || 0, a2 = +a?.[2] || 0;
-      let act = '';
-      if (a1 + a2 > 0) {
-        const aLead = a1 === a2 ? null : (a1 > a2 ? '1' : '2'), hit = s.lead ? s.lead === aLead : !aLead;
-        act = `<p class="pr-act">실제 투표: 기호 1번 ${pctOf(a1, a1 + a2)}% · 기호 2번 ${pctOf(a2, a1 + a2)}% → <b>${hit ? '예측 적중' : '예측과 다름'}</b></p>`;
-      }
-      return `<div class="pr-race"><h3>${esc(r.title)}</h3>
-        ${NUMS.map(k => `<div class="pr-row${s.lead === k ? ' lead' : ''}"><span class="pr-name">${esc(nm(k))}</span>
-          <span class="pr-bar" aria-hidden="true"><i class="k${k}" style="width:${s.p ? s.p[k] : 0}%"></i></span>
-          <b class="pr-pct">${s.p ? r1(s.p[k]) : 0}%</b><span class="pr-cnt">${cnt[k]}명</span></div>`).join('')}
-        <p class="pr-verdict">${verdict}</p>${act}</div>`;
-    }).join('')}
+    <div class="seg pr-tabs" role="group" aria-label="결과 보기">${views.map(([id, label]) => `<button type="button" data-pv="${id}" aria-pressed="${id === pview}">${label}</button>`).join('')}</div>
+    <div id="prView">${VIEW_FN[pview]()}</div>
     <ul class="pr-notes">
       <li>참고용 여론조사로, 응답하지 않은 학생의 생각은 반영되지 않았습니다.</li>
       <li>오차범위 안의 차이는 접전으로, 순위를 단정할 수 없습니다.</li>
-      <li>학년·성별로 나눈 결과는 개인의 선택이 드러날 수 있어 공개하지 않습니다.</li>
+      <li>학년·성별 결과는 응답 5명 미만인 그룹을 가렸고, 학년×성별 결과와 개별 응답은 공개하지 않습니다.</li>
     </ul>
   </section>`;
+}
+function bindResults() {
+  app.querySelectorAll('[data-pv]').forEach(b => b.onclick = () => {
+    pview = b.dataset.pv;
+    app.querySelectorAll('[data-pv]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $('#prView').innerHTML = VIEW_FN[pview]();
+  });
 }
 
 /* 1. 첫 화면 */
@@ -207,6 +340,7 @@ async function renderIntro(failed = false, refetch = false) {
       </div>`).join('')}
     <p class="tiny center" style="margin-top:14px">포스터를 누르면 크게 볼 수 있습니다.</p>`;
   $('#go')?.addEventListener('click', () => useId() ? renderStudentId() : renderGrade());
+  bindResults();
 }
 
 /* 2-0. 학번 확인 (학번 인증을 켰을 때만) */

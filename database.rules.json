@@ -74,6 +74,27 @@
             "$other": { ".validate": false }
           }
         },
+        "groups": {
+          "$gid": {
+            ".validate": "$gid.matches(/^(g1|g2|g3|m|f)$/) && newData.hasChildren(['n'])",
+            "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "small": { ".validate": "newData.isBoolean()" },
+            "$race": {
+              ".validate": "$race.matches(/^(p|v|v2)$/) && newData.hasChildren(['1', '2'])",
+              "1": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+              "2": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+              "$other": { ".validate": false }
+            }
+          }
+        },
+        "trend": {
+          ".validate": "newData.hasChildren(['step'])",
+          "step": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000" },
+          "$race": {
+            ".validate": "$race.matches(/^(p|v|v2)$/)",
+            "$i": { ".validate": "$i.matches(/^[0-9]+$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" }
+          }
+        },
         "$other": { ".validate": false }
       },
       "$other": { ".validate": false }
