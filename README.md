@@ -4,6 +4,7 @@
 
 - **학생 사이트**: `https://jiheong217-cmyk.github.io/-/`
 - **관리자 사이트**: `https://jiheong217-cmyk.github.io/-/admin.html`
+- (별도) **나만의 정보함 · 필기 코드 아카이브**: `https://jiheong217-cmyk.github.io/-/notes/` — 설명은 [`notes/README.md`](notes/README.md)
 
 ## 학생 사이트
 1. 첫 화면에 "철암중학교 회장, 부회장 선거 여론조사" 제목과 후보 소개(포스터)가 나와요. 포스터를 누르면 크게 볼 수 있어요.

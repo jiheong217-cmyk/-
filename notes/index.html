@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나만의 정보함 · 필기 코드 아카이브</title>
+<meta name="theme-color" content="#1e1b4b">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🗂️</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+</style>
+<style>
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: #f7f5f0; }
+  .code { font-family: var(--font-mono); letter-spacing: .02em; }
+  .chip { display:inline-flex; align-items:center; gap:.3rem; padding:.32rem .75rem; border-radius:999px; font-size:.8125rem; line-height:1.2;
+          border:1px solid #e2ded6; background:#fff; color:#44403c; cursor:pointer; white-space:nowrap; transition:background .15s,border-color .15s,color .15s; }
+  .chip:hover { border-color:#a8a29e; }
+  .chip[aria-pressed="true"] { background:#1e1b4b; border-color:#1e1b4b; color:#fff; }
+  .chip .n { font-size:.7rem; opacity:.6; }
+  .seg { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:.5rem .25rem; border-radius:.75rem;
+         border:1px solid #e2ded6; background:#fff; cursor:pointer; transition:.15s; }
+  .seg[aria-pressed="true"] { border-color:#1e1b4b; background:#eef2ff; box-shadow: inset 0 0 0 1px #1e1b4b; }
+  .mark-btn[aria-pressed="true"].m-star { background:#fef3c7; border-color:#f59e0b; color:#92400e; }
+  .mark-btn[aria-pressed="true"].m-unknown { background:#ffe4e6; border-color:#f43f5e; color:#9f1239; }
+  .mark-btn[aria-pressed="true"].m-done { background:#d1fae5; border-color:#10b981; color:#065f46; }
+  .modal { padding: env(safe-area-inset-top) 0 0; }
+  .lb-img.zoomed { max-width:none; max-height:none; width:auto; cursor:zoom-out; }
+  .spin { width:1.1rem; height:1.1rem; border:2px solid currentColor; border-right-color:transparent; border-radius:999px; animation: sp .7s linear infinite; display:inline-block; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .fade-in { animation: fi .18s ease-out; }
+  @keyframes fi { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform:none; } }
+  .scroll-x { scrollbar-width: none; } .scroll-x::-webkit-scrollbar { display:none; }
+  textarea { field-sizing: content; }
+  input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+</style>
+</head>
+<body class="min-h-screen text-stone-800 antialiased font-sans">
+
+<!-- ============ 로딩 ============ -->
+<div id="view-loading" class="min-h-screen grid place-items-center text-stone-500">
+  <div class="flex items-center gap-3"><span class="spin"></span> 정보함을 여는 중…</div>
+</div>
+
+<!-- ============ 로그인 ============ -->
+<div id="view-login" class="hidden min-h-screen grid place-items-center px-4 py-10">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-6">
+      <div class="text-5xl mb-2">🗂️</div>
+      <h1 class="text-2xl font-bold tracking-tight">나만의 정보함</h1>
+      <p class="text-stone-500 text-sm mt-1">종이 필기에 적은 코드로 찾는 필기 아카이브</p>
+    </div>
+    <form id="login-form" class="bg-white rounded-2xl shadow-sm ring-1 ring-stone-200 p-5 space-y-3">
+      <div class="flex rounded-lg bg-stone-100 p-1 text-sm font-medium">
+        <button type="button" data-login-mode="in" class="flex-1 py-1.5 rounded-md bg-white shadow-sm">로그인</button>
+        <button type="button" data-login-mode="up" class="flex-1 py-1.5 rounded-md text-stone-500">계정 만들기</button>
+      </div>
+      <label class="block">
+        <span class="text-xs font-medium text-stone-600">이메일</span>
+        <input id="login-email" type="email" autocomplete="email" required class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      </label>
+      <label class="block">
+        <span class="text-xs font-medium text-stone-600">비밀번호 <span id="login-pw-hint" class="hidden text-stone-400">(6자 이상)</span></span>
+        <input id="login-pw" type="password" autocomplete="current-password" required minlength="6" class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      </label>
+      <p id="login-error" class="hidden text-sm text-rose-600"></p>
+      <button id="login-submit" type="submit" class="w-full rounded-lg bg-indigo-950 text-white font-semibold py-2.5 hover:bg-indigo-900 disabled:opacity-50">로그인</button>
+      <button type="button" id="login-reset" class="w-full text-xs text-stone-500 hover:text-stone-800">비밀번호를 잊었어요</button>
+    </form>
+    <p class="text-xs text-stone-500 text-center mt-4 leading-relaxed">
+      내 자료는 내 계정으로만 볼 수 있어요.<br>
+      <button type="button" data-act="demo" class="underline underline-offset-2 hover:text-stone-800">데모로 둘러보기</button> (이 기기에만 저장)
+    </p>
+  </div>
+</div>
+
+<!-- ============ 앱 ============ -->
+<div id="view-app" class="hidden">
+  <header class="sticky top-0 z-30 bg-[#f7f5f0]/90 backdrop-blur border-b border-stone-200">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center gap-2">
+      <button data-act="home" class="flex items-center gap-2 min-w-0">
+        <span class="text-2xl">🗂️</span>
+        <span class="text-left leading-tight whitespace-nowrap">
+          <span class="block font-bold tracking-tight">나만의 정보함</span>
+          <span class="hidden sm:block text-[11px] text-stone-500">필기 코드 아카이브</span>
+        </span>
+      </button>
+      <span id="demo-badge" class="hidden ml-1 whitespace-nowrap text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">데모<span class="hidden sm:inline"> · 이 기기에만 저장</span></span>
+      <div class="ml-auto flex items-center gap-1.5">
+        <button data-act="rules" class="px-3 py-1.5 rounded-lg text-sm font-medium text-stone-700 hover:bg-stone-200/70">📐 <span class="hidden sm:inline">규칙표</span></button>
+        <button data-act="new" class="whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-950 text-white hover:bg-indigo-900">＋<span class="hidden sm:inline"> 새 자료</span><span class="sm:hidden"> 등록</span></button>
+        <div class="relative">
+          <button data-act="menu" class="w-9 h-9 rounded-full grid place-items-center hover:bg-stone-200/70" aria-label="계정">👤</button>
+          <div id="menu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg ring-1 ring-stone-200 p-1.5 text-sm">
+            <p id="menu-user" class="px-3 py-2 text-xs text-stone-500 break-all"></p>
+            <button data-act="logout" class="w-full text-left px-3 py-2 rounded-lg hover:bg-stone-100">로그아웃</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 pb-24">
+    <div id="setup-banner" class="hidden mt-4 rounded-xl bg-rose-50 ring-1 ring-rose-200 p-4 text-sm text-rose-900"></div>
+
+    <!-- 검색 & 해독기 -->
+    <section class="mt-5">
+      <div class="relative">
+        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 text-lg">🔎</span>
+        <input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search"
+          placeholder="코드 입력 (예: A-2612-M-01) 또는 제목·메모·#태그 검색"
+          class="w-full h-14 rounded-2xl bg-white ring-1 ring-stone-200 shadow-sm pl-12 pr-12 text-base sm:text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-stone-400">
+        <button id="q-clear" class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full text-stone-400 hover:bg-stone-100" aria-label="지우기">✕</button>
+      </div>
+      <div id="decoder" class="mt-3"></div>
+    </section>
+
+    <!-- 통계 -->
+    <section id="stats" class="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2"></section>
+
+    <!-- 필터 -->
+    <section class="mt-4">
+      <div class="flex items-center gap-2">
+        <button id="filter-toggle" class="sm:hidden chip">⚙️ 필터 <span id="filter-count" class="n"></span></button>
+        <span class="hidden sm:inline text-sm font-semibold text-stone-600">스마트 필터</span>
+        <button id="filter-reset" class="hidden text-xs text-indigo-700 hover:underline">필터 초기화</button>
+      </div>
+      <div id="filters" class="hidden sm:block mt-2 bg-white rounded-2xl ring-1 ring-stone-200 p-3 sm:p-4 space-y-3"></div>
+    </section>
+
+    <!-- 목록 -->
+    <section class="mt-5">
+      <div class="flex items-center gap-2 mb-3">
+        <h2 id="list-title" class="font-semibold"></h2>
+        <select id="sort" class="ml-auto text-sm bg-transparent border border-stone-300 rounded-lg px-2 py-1">
+          <option value="created">최근 등록순</option>
+          <option value="updated">최근 수정순</option>
+          <option value="code">코드순</option>
+          <option value="old">오래된 순</option>
+        </select>
+      </div>
+      <div id="list" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ 모달: 규칙표 ============ -->
+<div id="m-rules" class="modal fixed inset-0 z-50 hidden items-end sm:items-center justify-center">
+  <div class="absolute inset-0 bg-stone-900/50" data-close></div>
+  <div class="relative bg-white w-full sm:max-w-3xl max-h-[92vh] rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col fade-in">
+    <header class="flex items-center px-5 py-3 border-b border-stone-200">
+      <h2 class="font-bold">📐 필기 코드 규칙표</h2>
+      <button data-close class="ml-auto w-8 h-8 rounded-full hover:bg-stone-100">✕</button>
+    </header>
+    <div id="rules-body" class="overflow-y-auto p-5 space-y-6 text-sm"></div>
+  </div>
+</div>
+
+<!-- ============ 모달: 등록 / 수정 ============ -->
+<div id="m-form" class="modal fixed inset-0 z-50 hidden items-end sm:items-center justify-center">
+  <div class="absolute inset-0 bg-stone-900/50" data-close></div>
+  <div class="relative bg-white w-full sm:max-w-2xl max-h-[94vh] rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col fade-in">
+    <header class="flex items-center px-5 py-3 border-b border-stone-200">
+      <h2 id="f-heading" class="font-bold">새 자료 등록</h2>
+      <button data-close class="ml-auto w-8 h-8 rounded-full hover:bg-stone-100">✕</button>
+    </header>
+    <div class="overflow-y-auto px-5 py-4 space-y-5">
+      <!-- 코드 만들기 -->
+      <div>
+        <div class="rounded-xl bg-indigo-950 text-white px-4 py-3 flex items-center gap-3">
+          <div class="min-w-0">
+            <p class="text-[11px] text-indigo-200">필기 코드</p>
+            <p id="f-code" class="code text-2xl font-bold tracking-wide truncate">A-2612-M-01</p>
+          </div>
+          <p id="f-code-status" class="ml-auto text-xs text-right"></p>
+        </div>
+        <p class="text-xs text-stone-500 mt-1.5">종이에 적은 코드와 똑같이 맞춰 주세요. 번호는 비어 있는 다음 번호를 자동으로 추천해요.</p>
+      </div>
+
+      <div>
+        <p class="text-xs font-semibold text-stone-600 mb-1.5">① 종이</p>
+        <div id="f-papers" class="grid grid-cols-4 gap-2"></div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <label class="block col-span-1">
+          <span class="text-xs font-semibold text-stone-600">② 연월 (YYMM)</span>
+          <div class="mt-1 flex gap-1">
+            <input id="f-yymm" inputmode="numeric" maxlength="4" class="code w-full rounded-lg border border-stone-300 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="2612">
+          </div>
+          <span id="f-yymm-hint" class="text-[11px] text-stone-500"></span>
+        </label>
+        <label class="block col-span-1 sm:col-span-1">
+          <span class="text-xs font-semibold text-stone-600">③ 과목</span>
+          <select id="f-subject" class="mt-1 w-full rounded-lg border border-stone-300 px-2 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+        </label>
+        <label class="block">
+          <span class="text-xs font-semibold text-stone-600">④ 번호</span>
+          <input id="f-num" inputmode="numeric" maxlength="3" class="code mt-1 w-full rounded-lg border border-stone-300 px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="01">
+          <span id="f-num-hint" class="text-[11px] text-stone-500"></span>
+        </label>
+        <label class="block">
+          <span class="text-xs font-semibold text-stone-600">이어지는 필기</span>
+          <select id="f-suffix" class="mt-1 w-full rounded-lg border border-stone-300 px-2 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">없음</option><option>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option>
+          </select>
+        </label>
+      </div>
+
+      <div>
+        <p class="text-xs font-semibold text-stone-600 mb-1.5">상태 기호</p>
+        <div id="f-marks" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <label class="block">
+        <span class="text-xs font-semibold text-stone-600">제목</span>
+        <input id="f-title" maxlength="100" class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="예: 이차함수 최대·최소 정리">
+      </label>
+
+      <label class="block">
+        <span class="text-xs font-semibold text-stone-600">보관 위치 <span class="font-normal text-stone-400">(비워 두면 자동)</span></span>
+        <input id="f-location" maxlength="100" class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+      </label>
+
+      <label class="block">
+        <span class="text-xs font-semibold text-stone-600">태그 <span class="font-normal text-stone-400">(쉼표·띄어쓰기로 구분)</span></span>
+        <input id="f-tags" maxlength="200" class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="예: 기말고사, 함수, 공식">
+      </label>
+
+      <label class="block">
+        <span class="text-xs font-semibold text-stone-600">메모</span>
+        <textarea id="f-memo" rows="3" maxlength="5000" class="mt-1 w-full min-h-20 rounded-lg border border-stone-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="필기 내용 요약, 헷갈린 점, 다음에 볼 것…"></textarea>
+      </label>
+
+      <div>
+        <div class="flex items-center mb-1.5">
+          <p class="text-xs font-semibold text-stone-600">필기 사진 <span id="f-photo-count" class="font-normal text-stone-400"></span></p>
+          <p class="ml-auto text-[11px] text-stone-400">자동으로 줄여서 저장해요</p>
+        </div>
+        <div id="f-photos" class="grid grid-cols-4 gap-2"></div>
+        <input id="f-photo-input" type="file" accept="image/*" multiple class="hidden">
+      </div>
+
+      <div>
+        <div class="flex items-center mb-1.5">
+          <p class="text-xs font-semibold text-stone-600">PDF <span id="f-pdf-count" class="font-normal text-stone-400"></span></p>
+          <p class="ml-auto text-[11px] text-stone-400">최대 3개 · 개당 5MB 이하</p>
+        </div>
+        <div id="f-pdfs" class="space-y-2"></div>
+        <input id="f-pdf-input" type="file" accept="application/pdf,.pdf" multiple class="hidden">
+      </div>
+    </div>
+    <footer class="flex items-center gap-2 px-5 py-3 border-t border-stone-200 bg-stone-50 rounded-b-2xl">
+      <p id="f-error" class="text-sm text-rose-600 min-w-0"></p>
+      <button data-close class="ml-auto px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-200">취소</button>
+      <button id="f-save" class="px-5 py-2 rounded-lg text-sm font-semibold bg-indigo-950 text-white hover:bg-indigo-900 disabled:opacity-40">저장</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ============ 모달: 상세 ============ -->
+<div id="m-detail" class="modal fixed inset-0 z-50 hidden items-end sm:items-center justify-center">
+  <div class="absolute inset-0 bg-stone-900/50" data-close></div>
+  <div class="relative bg-white w-full sm:max-w-2xl max-h-[94vh] rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col fade-in">
+    <header class="flex items-center px-5 py-3 border-b border-stone-200">
+      <h2 class="font-bold text-stone-500 text-sm">자료 보기</h2>
+      <button data-close class="ml-auto w-8 h-8 rounded-full hover:bg-stone-100">✕</button>
+    </header>
+    <div id="detail-body" class="overflow-y-auto px-5 py-4"></div>
+    <footer class="flex items-center gap-2 px-5 py-3 border-t border-stone-200 bg-stone-50 rounded-b-2xl">
+      <button data-act="d-delete" class="px-3 py-2 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50">삭제</button>
+      <button data-act="d-continue" class="ml-auto px-3 py-2 rounded-lg text-sm font-medium hover:bg-stone-200">＋ 이어지는 필기</button>
+      <button data-act="d-edit" class="px-5 py-2 rounded-lg text-sm font-semibold bg-indigo-950 text-white hover:bg-indigo-900">수정</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ============ 모달: 사진 확대 ============ -->
+<div id="m-photo" class="modal fixed inset-0 z-50 hidden flex-col bg-black/95 text-white">
+  <div class="flex items-center gap-2 px-3 py-2 shrink-0">
+    <span id="lb-count" class="text-sm text-white/70 px-2"></span>
+    <span class="text-xs text-white/50 hidden sm:inline">사진을 누르면 원래 크기로 확대돼요</span>
+    <a id="lb-download" class="ml-auto px-3 py-1.5 rounded-lg text-sm hover:bg-white/10" download>⬇ 저장</a>
+    <button data-close class="w-9 h-9 rounded-full hover:bg-white/10">✕</button>
+  </div>
+  <div id="lb-stage" class="relative flex-1 overflow-auto grid place-items-center">
+    <img id="lb-img" class="lb-img max-w-full max-h-full object-contain cursor-zoom-in select-none" alt="">
+    <span id="lb-loading" class="hidden absolute inset-0 grid place-items-center"><span class="spin"></span></span>
+  </div>
+  <button data-act="lb-prev" class="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-xl">‹</button>
+  <button data-act="lb-next" class="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-xl">›</button>
+</div>
+
+<!-- ============ 모달: PDF 미리보기 ============ -->
+<div id="m-pdf" class="modal fixed inset-0 z-50 hidden items-center justify-center">
+  <div class="absolute inset-0 bg-stone-900/60" data-close></div>
+  <div class="relative bg-white w-full h-full sm:w-[min(1000px,95vw)] sm:h-[92vh] sm:rounded-2xl shadow-xl flex flex-col fade-in">
+    <header class="flex items-center gap-2 px-4 py-2.5 border-b border-stone-200">
+      <span class="text-lg">📄</span>
+      <h2 id="pdf-title" class="font-semibold text-sm truncate min-w-0"></h2>
+      <button data-act="pdf-newtab" class="ml-auto shrink-0 px-3 py-1.5 rounded-lg text-sm hover:bg-stone-100">새 탭</button>
+      <button data-act="pdf-download" class="shrink-0 px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-950 text-white hover:bg-indigo-900">⬇ 다운로드</button>
+      <button data-close class="shrink-0 w-8 h-8 rounded-full hover:bg-stone-100">✕</button>
+    </header>
+    <div class="relative flex-1 bg-stone-200 sm:rounded-b-2xl overflow-hidden">
+      <iframe id="pdf-frame" class="w-full h-full" title="PDF 미리보기"></iframe>
+      <div id="pdf-loading" class="absolute inset-0 grid place-items-center bg-stone-100 text-stone-600 text-sm"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 모달: 확인 ============ -->
+<div id="m-confirm" class="modal fixed inset-0 z-[80] hidden items-center justify-center px-4">
+  <div class="absolute inset-0 bg-stone-900/50" data-close></div>
+  <div class="relative bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 fade-in">
+    <p id="confirm-msg" class="text-sm leading-relaxed whitespace-pre-line"></p>
+    <div class="flex justify-end gap-2 mt-5">
+      <button data-close class="px-4 py-2 rounded-lg text-sm font-medium hover:bg-stone-100">취소</button>
+      <button id="confirm-ok" class="px-4 py-2 rounded-lg text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 진행 중 -->
+<div id="busy" class="hidden fixed inset-0 z-[90] bg-stone-900/40 grid place-items-center px-4">
+  <div class="bg-white rounded-2xl shadow-xl p-5 w-full max-w-xs text-center">
+    <span class="spin text-indigo-900"></span>
+    <p id="busy-msg" class="mt-3 text-sm font-medium"></p>
+    <div class="mt-3 h-1.5 rounded-full bg-stone-200 overflow-hidden"><div id="busy-bar" class="h-full bg-indigo-700 transition-all" style="width:0%"></div></div>
+  </div>
+</div>
+
+<!-- 알림 -->
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 z-[100] space-y-2 pointer-events-none"></div>
+
+<script type="module">
+/* =====================================================================
+   설정
+   - Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹)의 값입니다. (공개용 값, 비밀번호 아님)
+   - apiKey 를 비우면 데모 모드(이 기기 브라우저에만 저장)로 열려요.
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA7N8zF2R4U3c630B9SdluuJ1Y9oxXJ3SM",
+  authDomain: "cheoram-middle-school.firebaseapp.com",
+  projectId: "cheoram-middle-school",
+  storageBucket: "cheoram-middle-school.firebasestorage.app",
+  messagingSenderId: "257674870763",
+  appId: "1:257674870763:web:4bcf4c22be949a8bc123ae",
+};
+const FB_VERSION = '10.12.2';
+
+const MAX_PHOTOS = 4;
+const MAX_PDFS = 3;
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
+const PDF_CHUNK_BYTES = 700 * 1024;      // base64 로 바꾸면 약 0.93MB → 문서 1MB 제한 안쪽
+const PHOTO_MAX_CHARS = 700 * 1024;      // 사진 1장(원본 보기용) 최대 크기
+const NOTE_MAX_CHARS = 900 * 1024;       // 자료 문서 하나의 안전 한도
+
+/* ===================== 필기 코드 규칙 ===================== */
+const PAPERS = {
+  A: { name: 'A4 용지', short: 'A4', place: 'A4 클리어 파일', icon: '📄' },
+  B: { name: 'B5 공책', short: 'B5', place: 'B5 공책', icon: '📓' },
+  S: { name: '작은 메모지·포스트잇', short: '메모', place: '메모지 보관함', icon: '🗒️' },
+  C: { name: '인덱스 카드', short: '카드', place: '인덱스 카드 박스', icon: '🗃️' },
+};
+const GROUPS = {
+  K: { name: '국어',      badge: 'bg-rose-50 text-rose-700 ring-rose-200',       dot: 'bg-rose-500' },
+  M: { name: '수학',      badge: 'bg-blue-50 text-blue-700 ring-blue-200',       dot: 'bg-blue-500' },
+  E: { name: '영어',      badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
+  S: { name: '과학',      badge: 'bg-violet-50 text-violet-700 ring-violet-200', dot: 'bg-violet-500' },
+  H: { name: '사회·역사', badge: 'bg-amber-50 text-amber-800 ring-amber-200',    dot: 'bg-amber-500' },
+  X: { name: '기타',      badge: 'bg-slate-100 text-slate-700 ring-slate-200',   dot: 'bg-slate-500' },
+};
+const SUBJECTS = {
+  K: { g: 'K', name: '국어' },   KL: { g: 'K', name: '문학' },   KR: { g: 'K', name: '비문학' },
+  M: { g: 'M', name: '수학' },   MX: { g: 'M', name: '오답 정리' },
+  E: { g: 'E', name: '영어' },   EV: { g: 'E', name: '단어·숙어' },
+  S: { g: 'S', name: '과학' },   SP: { g: 'S', name: '물리' }, SC: { g: 'S', name: '화학' }, SB: { g: 'S', name: '생명' }, SE: { g: 'S', name: '지구' },
+  H: { g: 'H', name: '사회·역사' }, HK: { g: 'H', name: '역사' },
+  X: { g: 'X', name: '기타' },
+};
+const MARKS = [
+  { key: 'star',    sym: '★', label: '중요',     cls: 'm-star',    color: 'text-amber-500' },
+  { key: 'unknown', sym: '?', label: '모름',     cls: 'm-unknown', color: 'text-rose-500' },
+  { key: 'done',    sym: '✓', label: '복습완료', cls: 'm-done',    color: 'text-emerald-600' },
+];
+const MARK_CHARS = { '★': 'star', '☆': 'star', '*': 'star', '?': 'unknown', '？': 'unknown', '✓': 'done', '✔': 'done', '✅': 'done' };
+
+/* ===================== 작은 도구 ===================== */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad2 = n => String(n).padStart(2, '0');
+const fmtBytes = b => b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+const fmtYYMM = y => `20${y.slice(0, 2)}년 ${+y.slice(2)}월`;
+const fmtYYMMShort = y => `${y.slice(0, 2)}.${y.slice(2)}`;
+const fmtDate = ms => ms ? new Date(ms).toLocaleString('ko-KR', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const nowYYMM = () => { const d = new Date(); return String(d.getFullYear()).slice(2) + pad2(d.getMonth() + 1); };
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+const subjFull = c => { const s = SUBJECTS[c]; if (!s) return c; return c === s.g ? s.name : `${GROUPS[s.g].name} · ${s.name}`; };
+const validYYMM = y => /^\d{4}$/.test(y) && +y.slice(2) >= 1 && +y.slice(2) <= 12;
+const makeCode = (p, y, s, n, x = '') => `${p}-${y}-${s}-${pad2(+n)}${x}`;
+const autoLocation = (p, y, s) => (PAPERS[p] && SUBJECTS[s]) ? [PAPERS[p].place, GROUPS[SUBJECTS[s].g].name, validYYMM(y) ? fmtYYMM(y) : null].filter(Boolean).join(' › ') : '';
+const noteLocation = n => n.location || autoLocation(n.paper, n.yymm, n.subject);
+const marksText = m => MARKS.filter(k => m?.[k.key]).map(k => k.sym).join('');
+
+/* ===================== 코드 해독 ===================== */
+function parseCode(raw) {
+  const marks = {};
+  let s = String(raw || '').trim().replace(/[★☆*?？✓✔✅]/g, ch => { marks[MARK_CHARS[ch]] = true; return ''; }).replace(/\s+/g, '');
+  let up = s.toUpperCase().replace(/[–—_.]/g, '-');
+  const compact = up.match(/^([A-Z])(\d{4})([A-Z]{1,2})(\d{1,3})([A-Z]?)$/);
+  if (compact && !up.includes('-')) up = `${compact[1]}-${compact[2]}-${compact[3]}-${compact[4]}${compact[5]}`;
+  const seg = up.split('-');
+  const r = { marks, clean: up, st: {}, paper: null, yymm: null, subject: null, num: null, suffix: '', tooMany: seg.length > 4, complete: false };
+
+  // 종이
+  const p = seg[0] || '';
+  r.st.paper = !p ? 'empty' : PAPERS[p] ? 'ok' : 'error';
+  if (r.st.paper === 'ok') r.paper = p;
+  // 연월
+  if (seg.length < 2) r.st.yymm = 'empty';
+  else {
+    const y = seg[1];
+    if (!y) r.st.yymm = 'empty';
+    else if (!/^\d{1,4}$/.test(y)) r.st.yymm = 'error';
+    else if (y.length < 4) r.st.yymm = (y.length === 3 && !/[01]/.test(y[2])) ? 'error' : 'partial';
+    else r.st.yymm = validYYMM(y) ? 'ok' : 'error';
+    r.yymmRaw = y;
+    if (r.st.yymm === 'ok') r.yymm = y;
+  }
+  // 과목
+  if (seg.length < 3 || !seg[2]) r.st.subject = 'empty';
+  else {
+    const c = seg[2];
+    r.st.subject = SUBJECTS[c] ? 'ok' : Object.keys(SUBJECTS).some(k => k.startsWith(c)) ? 'partial' : 'error';
+    if (r.st.subject === 'ok') r.subject = c;
+  }
+  // 번호 (+ 이어짐 a, b …)
+  if (seg.length < 4 || !seg[3]) r.st.num = 'empty';
+  else {
+    const m = seg[3].match(/^(\d{1,3})([A-Z]?)$/);
+    if (m && +m[1] >= 1) { r.st.num = 'ok'; r.num = pad2(+m[1]); r.suffix = m[2].toLowerCase(); }
+    else r.st.num = 'error';
+  }
+  r.complete = !r.tooMany && ['paper', 'yymm', 'subject', 'num'].every(k => r.st[k] === 'ok');
+  if (r.complete) { r.code = makeCode(r.paper, r.yymm, r.subject, r.num, r.suffix); r.base = makeCode(r.paper, r.yymm, r.subject, r.num); }
+  return r;
+}
+const isCodeLike = q => /^[ABSC]([-\d]|$)/i.test(String(q).trim().replace(/[★☆*?？✓✔✅\s]/g, ''));
+
+/* ===================== 상태 ===================== */
+const S = {
+  notes: [], byCode: new Map(), byId: new Map(),
+  q: '', sort: 'created',
+  f: { groups: new Set(), subs: new Set(), yymm: new Set(), papers: new Set(), marks: new Set(), photo: false, pdf: false },
+  backend: null, user: null, demo: false, detailId: null, loaded: false,
+};
+
+/* ===================== 저장소: Firestore ===================== */
+const fbUrl = m => `https://www.gstatic.com/firebasejs/${FB_VERSION}/firebase-${m}.js`;
+
+async function makeFirestoreBackend(app, uid) {
+  const fs = await import(fbUrl('firestore'));
+  const db = fs.getFirestore(app);
+  const notesCol = fs.collection(db, 'users', uid, 'notes');
+  const noteRef = id => fs.doc(db, 'users', uid, 'notes', id);
+  const photoRef = (n, p) => fs.doc(db, 'users', uid, 'notes', n, 'photos', p);
+  const chunkRef = (n, p, i) => fs.doc(db, 'users', uid, 'notes', n, 'pdf_chunks', `${p}_${i}`);
+  return {
+    kind: 'firestore',
+    subscribe(onData, onError) {
+      return fs.onSnapshot(notesCol, snap => onData(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+    },
+    newId: () => fs.doc(notesCol).id,
+    putNote: (id, data) => fs.setDoc(noteRef(id), data),
+    patchNote: (id, data) => fs.updateDoc(noteRef(id), data),
+    putPhoto: (n, p, data) => fs.setDoc(photoRef(n, p), { data }),
+    async getPhoto(n, p) { const s = await fs.getDoc(photoRef(n, p)); return s.exists() ? s.data().data : null; },
+    delPhoto: (n, p) => fs.deleteDoc(photoRef(n, p)),
+    async putPdf(n, p, chunks, onProgress) {
+      for (let i = 0; i < chunks.length; i++) {
+        await fs.setDoc(chunkRef(n, p, i), { pdfId: p, i, data: chunks[i] });
+        onProgress?.(i + 1, chunks.length);
+      }
+    },
+    async getPdf(n, p, count, onProgress) {
+      let done = 0;
+      return Promise.all(Array.from({ length: count }, async (_, i) => {
+        const s = await fs.getDoc(chunkRef(n, p, i));
+        if (!s.exists()) throw new Error('PDF 조각 일부가 없어요.');
+        onProgress?.(++done, count);
+        return s.data().data;
+      }));
+    },
+    delPdf: (n, p, count) => Promise.all(Array.from({ length: count }, (_, i) => fs.deleteDoc(chunkRef(n, p, i)))),
+    async removeNote(note) {
+      const batch = fs.writeBatch(db);
+      (note.photos || []).forEach(ph => batch.delete(photoRef(note.id, ph.id)));
+      (note.pdfs || []).forEach(pdf => { for (let i = 0; i < pdf.chunks; i++) batch.delete(chunkRef(note.id, pdf.id, i)); });
+      batch.delete(noteRef(note.id));
+      await batch.commit();
+    },
+  };
+}
+
+/* ===================== 저장소: 데모 (IndexedDB, 이 기기에만) ===================== */
+function makeDemoBackend() {
+  const dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('note-archive-demo', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => { const db = await dbp; return new Promise((res, rej) => {
+    const t = db.transaction('kv', mode); const req = fn(t.objectStore('kv'));
+    t.oncomplete = () => res(req?.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  }); };
+  const get = k => tx('readonly', s => s.get(k));
+  const set = (k, v) => tx('readwrite', s => s.put(v, k));
+  const del = k => tx('readwrite', s => s.delete(k));
+  const notes = new Map(); let listener = null;
+  const emit = () => listener?.([...notes.values()].map(n => structuredClone(n)));
+  return {
+    kind: 'demo',
+    subscribe(onData, onError) {
+      listener = onData;
+      (async () => {
+        const db = await dbp;
+        const all = await new Promise((res, rej) => {
+          const out = []; const t = db.transaction('kv', 'readonly');
+          t.objectStore('kv').openCursor().onsuccess = e => { const c = e.target.result; if (c) { if (String(c.key).startsWith('note:')) out.push(c.value); c.continue(); } };
+          t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+        });
+        all.forEach(n => notes.set(n.id, n)); emit();
+      })().catch(onError);
+      return () => { listener = null; };
+    },
+    newId: rid,
+    async putNote(id, data) { const n = { ...data, id }; await set('note:' + id, n); notes.set(id, n); emit(); },
+    async patchNote(id, data) { const n = { ...notes.get(id), ...data }; await set('note:' + id, n); notes.set(id, n); emit(); },
+    putPhoto: (n, p, data) => set(`photo:${n}:${p}`, data),
+    getPhoto: (n, p) => get(`photo:${n}:${p}`),
+    delPhoto: (n, p) => del(`photo:${n}:${p}`),
+    async putPdf(n, p, chunks, onProgress) { for (let i = 0; i < chunks.length; i++) { await set(`chunk:${n}:${p}:${i}`, chunks[i]); onProgress?.(i + 1, chunks.length); } },
+    async getPdf(n, p, count, onProgress) {
+      const out = []; for (let i = 0; i < count; i++) { const c = await get(`chunk:${n}:${p}:${i}`); if (c == null) throw new Error('PDF 조각 일부가 없어요.'); out.push(c); onProgress?.(i + 1, count); } return out;
+    },
+    async delPdf(n, p, count) { for (let i = 0; i < count; i++) await del(`chunk:${n}:${p}:${i}`); },
+    async removeNote(note) {
+      for (const ph of note.photos || []) await del(`photo:${note.id}:${ph.id}`);
+      for (const pdf of note.pdfs || []) for (let i = 0; i < pdf.chunks; i++) await del(`chunk:${note.id}:${pdf.id}:${i}`);
+      await del('note:' + note.id); notes.delete(note.id); emit();
+    },
+  };
+}
+
+/* ===================== 시작 / 로그인 ===================== */
+let AUTH = null; // { auth, mod }
+let unsubscribeNotes = null;
+
+function showView(name) {
+  ['loading', 'login', 'app'].forEach(v => $('#view-' + v).classList.toggle('hidden', v !== name));
+}
+
+async function boot() {
+  const params = new URLSearchParams(location.search);
+  if (!FIREBASE_CONFIG.apiKey || params.has('demo') || sessionStorage.getItem('na-demo') === '1') return startDemo();
+  try {
+    const [{ initializeApp }, A] = await Promise.all([import(fbUrl('app')), import(fbUrl('auth'))]);
+    // 같은 주소의 다른 사이트(여론조사)와 로그인이 섞이지 않도록 앱 이름을 따로 둬요.
+    const app = initializeApp(FIREBASE_CONFIG, 'note-archive');
+    const auth = A.getAuth(app);
+    AUTH = { auth, A, app };
+    A.onAuthStateChanged(auth, async user => {
+      if (user && !user.isAnonymous) {
+        S.user = user;
+        S.backend = await makeFirestoreBackend(app, user.uid);
+        startApp();
+      } else {
+        if (user?.isAnonymous) await A.signOut(auth);
+        stopApp();
+        showView('login');
+      }
+    });
+  } catch (e) {
+    console.error(e);
+    showView('login');
+    loginError('Firebase를 불러오지 못했어요. 인터넷 연결을 확인하거나 데모로 둘러보세요.');
+  }
+}
+
+function startDemo() {
+  sessionStorage.setItem('na-demo', '1');
+  S.demo = true; S.user = { email: '데모 모드 (이 기기에만 저장)' };
+  S.backend = makeDemoBackend();
+  $('#demo-badge').classList.remove('hidden');
+  startApp();
+}
+
+function startApp() {
+  showView('app');
+  $('#menu-user').textContent = S.user?.email || '';
+  unsubscribeNotes?.();
+  S.loaded = false; renderAll();
+  unsubscribeNotes = S.backend.subscribe(onNotes, onNotesError);
+}
+function stopApp() {
+  unsubscribeNotes?.(); unsubscribeNotes = null;
+  S.notes = []; S.byCode.clear(); S.byId.clear(); S.backend = null;
+  while (modalStack.length) closeModal(modalStack[modalStack.length - 1]);
+}
+
+function onNotes(list) {
+  list.forEach(n => {
+    n.tags ||= []; n.photos ||= []; n.pdfs ||= []; n.marks ||= {};
+    n.base ||= makeCode(n.paper, n.yymm, n.subject, n.num);
+  });
+  S.notes = list;
+  S.byCode = new Map(list.map(n => [n.code, n]));
+  S.byId = new Map(list.map(n => [n.id, n]));
+  S.loaded = true;
+  $('#setup-banner').classList.add('hidden');
+  renderAll();
+  if (S.detailId) { S.byId.has(S.detailId) ? renderDetail() : closeModal('m-detail'); }
+}
+
+function onNotesError(e) {
+  console.error(e);
+  S.loaded = true; renderAll();
+  const b = $('#setup-banner');
+  b.classList.remove('hidden');
+  const code = e?.code || '';
+  b.innerHTML = `<p class="font-semibold mb-1">자료를 불러오지 못했어요 <span class="code text-xs opacity-60">${esc(code)}</span></p>
+    <p class="leading-relaxed">처음이라면 Firebase 콘솔에서 아래 두 가지를 확인해 주세요.</p>
+    <ol class="list-decimal ml-5 mt-1 space-y-0.5">
+      <li><b>Firestore Database</b> → 데이터베이스 만들기 (위치: asia-northeast3 서울 추천)</li>
+      <li><b>규칙</b> 탭에 <span class="code">notes/firestore.rules</span> 내용을 붙여 넣고 게시</li>
+    </ol>`;
+}
+
+// 로그인 화면
+let loginMode = 'in';
+function loginError(msg) { const el = $('#login-error'); el.textContent = msg || ''; el.classList.toggle('hidden', !msg); }
+function authMessage(code) {
+  return ({
+    'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요.',
+    'auth/wrong-password': '이메일 또는 비밀번호가 맞지 않아요.',
+    'auth/user-not-found': '이메일 또는 비밀번호가 맞지 않아요.',
+    'auth/invalid-email': '이메일 형식을 확인해 주세요.',
+    'auth/email-already-in-use': '이미 가입된 이메일이에요. 로그인해 주세요.',
+    'auth/weak-password': '비밀번호는 6자 이상이어야 해요.',
+    'auth/too-many-requests': '시도가 너무 많아요. 잠시 뒤 다시 해 주세요.',
+    'auth/network-request-failed': '인터넷 연결을 확인해 주세요.',
+    'auth/operation-not-allowed': 'Firebase 콘솔 → Authentication에서 이메일/비밀번호 로그인을 켜 주세요.',
+    'auth/missing-email': '이메일을 먼저 적어 주세요.',
+  })[code] || `문제가 생겼어요 (${code || '알 수 없음'})`;
+}
+$$('[data-login-mode]').forEach(b => b.addEventListener('click', () => {
+  loginMode = b.dataset.loginMode;
+  $$('[data-login-mode]').forEach(x => { const on = x === b; x.classList.toggle('bg-white', on); x.classList.toggle('shadow-sm', on); x.classList.toggle('text-stone-500', !on); });
+  $('#login-submit').textContent = loginMode === 'in' ? '로그인' : '계정 만들고 시작하기';
+  $('#login-pw').autocomplete = loginMode === 'in' ? 'current-password' : 'new-password';
+  $('#login-pw-hint').classList.toggle('hidden', loginMode === 'in');
+  loginError('');
+}));
+$('#login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!AUTH) return;
+  const email = $('#login-email').value.trim(), pw = $('#login-pw').value;
+  const btn = $('#login-submit'); btn.disabled = true; loginError('');
+  try {
+    if (loginMode === 'in') await AUTH.A.signInWithEmailAndPassword(AUTH.auth, email, pw);
+    else await AUTH.A.createUserWithEmailAndPassword(AUTH.auth, email, pw);
+  } catch (err) { loginError(authMessage(err.code)); }
+  btn.disabled = false;
+});
+$('#login-reset').addEventListener('click', async () => {
+  if (!AUTH) return;
+  const email = $('#login-email').value.trim();
+  if (!email) return loginError('이메일을 먼저 적어 주세요.');
+  try { await AUTH.A.sendPasswordResetEmail(AUTH.auth, email); loginError(''); toast('비밀번호 재설정 메일을 보냈어요.'); }
+  catch (err) { loginError(authMessage(err.code)); }
+});
+
+/* ===================== 그리기: 전체 ===================== */
+function renderAll() { renderDecoder(); renderStats(); renderFilters(); renderList(); }
+
+/* ---------- 해독기 ---------- */
+function tile(label, state, value, sub) {
+  const style = {
+    ok: 'bg-emerald-50 ring-emerald-200', partial: 'bg-amber-50 ring-amber-200',
+    error: 'bg-rose-50 ring-rose-200', empty: 'bg-white ring-stone-200 ring-dashed',
+  }[state];
+  const icon = { ok: '✓', partial: '…', error: '!', empty: '' }[state];
+  const iconCls = { ok: 'text-emerald-600', partial: 'text-amber-600', error: 'text-rose-600', empty: '' }[state];
+  return `<div class="rounded-xl ring-1 ${style} px-3 py-2 min-w-0">
+    <p class="text-[11px] font-medium text-stone-500 flex items-center gap-1">${label}<span class="ml-auto ${iconCls} font-bold">${icon}</span></p>
+    <p class="font-semibold truncate ${state === 'empty' ? 'text-stone-300' : ''}">${value}</p>
+    ${sub ? `<p class="text-[11px] text-stone-500 truncate">${sub}</p>` : ''}
+  </div>`;
+}
+
+function nextNum(paper, yymm, subject, exceptId) {
+  let max = 0;
+  for (const n of S.notes) if (n.id !== exceptId && n.paper === paper && n.yymm === yymm && n.subject === subject) max = Math.max(max, +n.num);
+  return pad2(max + 1);
+}
+
+function renderDecoder() {
+  const el = $('#decoder');
+  const q = S.q.trim();
+  if (!q) {
+    const ex = ['A-2612-M-01', 'B-2611-EV-03', 'S-2612-SP-02a', 'C-2610-HK-07'];
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5 text-xs text-stone-500 px-1">
+      <span>코드를 입력하면 종이·연월·과목·보관 위치를 바로 해독해요. 예:</span>
+      ${ex.map(c => `<button class="code px-2 py-0.5 rounded-md bg-white ring-1 ring-stone-200 hover:ring-indigo-400 text-stone-700" data-act="try" data-code="${c}">${c}</button>`).join('')}
+      <span class="hidden sm:inline">· <b>#태그</b>로 태그 검색 · <b>/</b> 키로 바로 검색</span>
+    </div>`;
+    return;
+  }
+  if (!isCodeLike(q)) { el.innerHTML = ''; return; }
+  const p = parseCode(q);
+  const y = p.yymmRaw || '';
+  const tiles = [
+    tile('종이', p.st.paper,
+      p.paper ? `${PAPERS[p.paper].icon} ${PAPERS[p.paper].name}` : p.st.paper === 'error' ? '없는 종이 코드' : '종이',
+      p.paper ? `${p.paper} = ${PAPERS[p.paper].short}` : 'A · B · S · C'),
+    tile('연월', p.st.yymm,
+      p.yymm ? fmtYYMM(p.yymm) : p.st.yymm === 'partial' ? (y.length >= 2 ? `20${y.slice(0, 2)}년 …` : '입력 중…') : p.st.yymm === 'error' ? '연월 확인' : 'YYMM',
+      p.st.yymm === 'error' ? '숫자 4자리, 월은 01~12' : p.yymm ? p.yymm : '예: 2612'),
+    tile('과목', p.st.subject,
+      p.subject ? subjFull(p.subject) : p.st.subject === 'error' ? '없는 과목 코드' : p.st.subject === 'partial' ? '입력 중…' : '과목',
+      p.subject ? p.subject : 'K M E S H X …'),
+    tile('번호', p.st.num,
+      p.num ? `${+p.num}번${p.suffix ? ` · 이어짐 ${p.suffix}` : ''}` : p.st.num === 'error' ? '번호 확인' : '번호',
+      p.num ? (p.suffix ? `${+p.num}번 필기에 이어지는 ${p.suffix}` : '두 자리 (01, 02 …)') : '예: 01, 03a'),
+  ];
+  const found = p.complete ? S.byCode.get(p.code) : null;
+  let locHTML = '';
+  if (p.paper && p.yymm && p.subject) {
+    const loc = found ? noteLocation(found) : autoLocation(p.paper, p.yymm, p.subject);
+    locHTML = `<div class="sm:col-span-4 col-span-2 rounded-xl bg-indigo-50 ring-1 ring-indigo-100 px-3 py-2 flex items-center gap-2 text-sm">
+      <span>📍</span><span class="text-[11px] font-medium text-indigo-700 shrink-0">보관 위치</span><span class="font-semibold text-indigo-950 truncate">${esc(loc)}</span>
+    </div>`;
+  }
+  const marksTxt = marksText(p.marks);
+  let action = '';
+  if (p.tooMany) {
+    action = `<p class="text-sm text-rose-700">코드는 <b>종이-연월-과목-번호</b> 네 부분이에요.</p>`;
+  } else if (p.complete && found) {
+    const linked = S.notes.filter(n => n.base === found.base && n.id !== found.id).sort((a, b) => a.code.localeCompare(b.code));
+    action = `<div class="flex flex-wrap items-center gap-2">
+      <span class="text-sm">✅ <b>등록된 자료</b>예요 — <span class="font-medium">${esc(found.title || '(제목 없음)')}</span> <span class="${'text-amber-500'}">${esc(marksText(found.marks))}</span></span>
+      <button data-act="open" data-id="${found.id}" class="ml-auto px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-950 text-white hover:bg-indigo-900">열기 ↵</button>
+    </div>
+    ${linked.length ? `<p class="mt-1.5 text-xs text-stone-500">이어지는 필기: ${linked.map(n => `<button data-act="open" data-id="${n.id}" class="code underline underline-offset-2 hover:text-indigo-700">${n.code}</button>`).join(' · ')}</p>` : ''}`;
+  } else if (p.complete) {
+    const baseNote = p.suffix ? S.byCode.get(p.base) : null;
+    action = `<div class="flex flex-wrap items-center gap-2">
+      <span class="text-sm">🆕 <b class="code">${p.code}</b>${marksTxt ? ` ${marksTxt}` : ''}는 아직 등록되지 않았어요.${baseNote ? ` <span class="text-stone-500">(${esc(p.base)}에 이어지는 필기)</span>` : ''}</span>
+      <button data-act="register" class="ml-auto px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-950 text-white hover:bg-indigo-900">이 코드로 등록 ↵</button>
+    </div>`;
+  } else if (p.paper && p.yymm && p.subject && p.st.num === 'empty') {
+    const nn = nextNum(p.paper, p.yymm, p.subject);
+    const code = makeCode(p.paper, p.yymm, p.subject, nn);
+    const cnt = S.notes.filter(n => n.paper === p.paper && n.yymm === p.yymm && n.subject === p.subject).length;
+    action = `<div class="flex flex-wrap items-center gap-2">
+      <span class="text-sm">이 묶음에 등록된 자료 <b>${cnt}개</b> · 다음 번호는 <b class="code">${code}</b></span>
+      <button data-act="register-next" class="ml-auto px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-950 text-white hover:bg-indigo-900">${code} 등록 ↵</button>
+    </div>`;
+  } else {
+    const next = ['paper', 'yymm', 'subject', 'num'].find(k => p.st[k] !== 'ok');
+    const hint = {
+      paper: p.st.paper === 'error' ? '종이는 <b>A</b>(A4) · <b>B</b>(B5 공책) · <b>S</b>(메모지) · <b>C</b>(인덱스 카드) 중 하나예요.' : '종이 기호부터 적어 주세요.',
+      yymm: p.st.yymm === 'error' ? '연월은 숫자 4자리예요. 월은 01~12 (예: <b class="code">2612</b> = 2026년 12월)' : '다음은 <b>연월 4자리</b> (예: <span class="code">-2612</span>)',
+      subject: p.st.subject === 'error' ? '없는 과목 코드예요. 📐 규칙표에서 과목 코드를 확인해 보세요.' : '다음은 <b>과목 코드</b> (예: <span class="code">-M</span>, <span class="code">-KL</span>)',
+      num: p.st.num === 'error' ? '번호는 숫자, 이어지는 필기는 뒤에 a·b (예: <span class="code">01</span>, <span class="code">03a</span>)' : '다음은 <b>번호</b> (예: <span class="code">-01</span>)',
+    }[next];
+    action = `<p class="text-sm text-stone-600">${hint}</p>`;
+  }
+  el.innerHTML = `<div class="bg-white rounded-2xl ring-1 ring-stone-200 p-3 sm:p-4 fade-in">
+    <div class="flex items-center gap-2 mb-2">
+      <span class="text-xs font-semibold text-indigo-900 bg-indigo-100 rounded-full px-2 py-0.5">🔍 코드 해독기</span>
+      ${marksTxt ? `<span class="text-xs text-stone-500">상태 기호: ${MARKS.filter(k => p.marks[k.key]).map(k => `<b class="${k.color}">${k.sym}</b> ${k.label}`).join(', ')}</span>` : ''}
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${tiles.join('')}${locHTML}</div>
+    <div class="mt-3 pt-3 border-t border-stone-100">${action}</div>
+  </div>`;
+}
+
+/* ---------- 통계 ---------- */
+function renderStats() {
+  const n = S.notes, total = n.length;
+  const c = k => n.filter(x => x.marks?.[k]).length;
+  const done = c('done');
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const box = (label, val, sub, act, cls = '') => `<button ${act ? `data-act="quick" data-q="${act}"` : 'data-act="home"'} class="text-left bg-white rounded-xl ring-1 ring-stone-200 px-3 py-2.5 hover:ring-indigo-300 ${cls}">
+    <p class="text-[11px] text-stone-500">${label}</p><p class="text-xl font-bold tabular-nums">${val}</p>${sub || ''}</button>`;
+  $('#stats').innerHTML = [
+    box('전체 자료', total, `<p class="text-[11px] text-stone-400">사진 ${n.reduce((a, x) => a + x.photos.length, 0)} · PDF ${n.reduce((a, x) => a + x.pdfs.length, 0)}</p>`),
+    box('<span class="text-amber-500">★</span> 중요', c('star'), '', 'star'),
+    box('<span class="text-rose-500">?</span> 모름', c('unknown'), '', 'unknown'),
+    box('<span class="text-emerald-600">✓</span> 복습완료', done,
+      `<div class="mt-1 h-1.5 rounded-full bg-stone-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div><p class="text-[11px] text-stone-400 mt-0.5">${pct}% 복습</p>`, 'done'),
+  ].join('');
+}
+
+/* ---------- 필터 ---------- */
+function activeFilterCount() {
+  const f = S.f; return f.groups.size + f.subs.size + f.yymm.size + f.papers.size + f.marks.size + (f.photo ? 1 : 0) + (f.pdf ? 1 : 0);
+}
+function chip(group, value, label, on, count) {
+  return `<button class="chip" data-f="${group}" data-v="${esc(value)}" aria-pressed="${on}">${label}${count != null ? `<span class="n">${count}</span>` : ''}</button>`;
+}
+function filterRow(title, inner) {
+  return `<div class="flex items-start gap-3"><p class="w-14 shrink-0 text-xs font-semibold text-stone-500 pt-1.5">${title}</p><div class="flex flex-wrap gap-1.5 min-w-0">${inner}</div></div>`;
+}
+function renderFilters() {
+  const f = S.f, n = S.notes;
+  const cnt = fn => n.filter(fn).length;
+  let html = '';
+  html += filterRow('과목', Object.entries(GROUPS).map(([g, G]) =>
+    chip('groups', g, `<span class="w-2 h-2 rounded-full ${G.dot}"></span>${G.name}`, f.groups.has(g), cnt(x => SUBJECTS[x.subject]?.g === g))).join(''));
+  if (f.groups.size) {
+    const subs = Object.entries(SUBJECTS).filter(([, s]) => f.groups.has(s.g));
+    html += filterRow('세부', subs.map(([c, s]) => chip('subs', c, `<span class="code text-[11px] opacity-60">${c}</span> ${c === s.g ? `${s.name}(일반)` : s.name}`, f.subs.has(c), cnt(x => x.subject === c))).join(''));
+  }
+  const months = [...new Set(n.map(x => x.yymm))].sort().reverse();
+  html += filterRow('연월', months.length ? months.map(y => chip('yymm', y, `<span class="code">${y}</span>`, f.yymm.has(y), cnt(x => x.yymm === y))).join('') : '<span class="text-xs text-stone-400 pt-1.5">자료를 등록하면 연월이 생겨요</span>');
+  html += filterRow('종이', Object.entries(PAPERS).map(([p, P]) => chip('papers', p, `<b class="code">${p}</b> ${P.short}`, f.papers.has(p), cnt(x => x.paper === p))).join(''));
+  html += filterRow('상태', MARKS.map(m => chip('marks', m.key, `<b class="${f.marks.has(m.key) ? '' : m.color}">${m.sym}</b> ${m.label}`, f.marks.has(m.key), cnt(x => x.marks?.[m.key]))).join('')
+    + chip('marks', 'notdone', '복습 전', f.marks.has('notdone'), cnt(x => !x.marks?.done)));
+  html += filterRow('첨부', chip('photo', '1', '📷 사진 있음', f.photo, cnt(x => x.photos.length)) + chip('pdf', '1', '📄 PDF 있음', f.pdf, cnt(x => x.pdfs.length)));
+  $('#filters').innerHTML = html;
+  const ac = activeFilterCount();
+  $('#filter-count').textContent = ac ? ac : '';
+  $('#filter-reset').classList.toggle('hidden', !ac && !S.q);
+}
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  const { f: g, v } = b.dataset;
+  if (g === 'photo' || g === 'pdf') S.f[g] = !S.f[g];
+  else {
+    const set = S.f[g]; set.has(v) ? set.delete(v) : set.add(v);
+    if (g === 'groups' && !set.has(v)) Object.entries(SUBJECTS).forEach(([c, s]) => { if (s.g === v) S.f.subs.delete(c); });
+  }
+  renderFilters(); renderList();
+});
+$('#filter-toggle').addEventListener('click', () => $('#filters').classList.toggle('hidden'));
+$('#filter-reset').addEventListener('click', () => resetFilters(true));
+function resetFilters(alsoQuery) {
+  Object.values(S.f).forEach(v => v instanceof Set && v.clear());
+  S.f.photo = S.f.pdf = false;
+  if (alsoQuery) setQuery('');
+  renderAll();
+}
+
+/* ---------- 검색 + 필터 적용 ---------- */
+function matchesQuery(n, q) {
+  const tokens = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  for (const t of tokens) {
+    if (t.startsWith('#')) {
+      const tag = t.slice(1); if (!tag) continue;
+      if (!n.tags.some(x => x.toLowerCase().includes(tag))) return false;
+      continue;
+    }
+    if (MARK_CHARS[t]) { if (!n.marks?.[MARK_CHARS[t]]) return false; continue; }
+    if (isCodeLike(t)) {
+      const p = parseCode(t);
+      if (p.complete) { if (p.suffix ? n.code === p.code : n.base === p.base) continue; return false; }
+      if (p.clean && n.code.toUpperCase().startsWith(p.clean)) continue;
+    }
+    const hay = [n.code, n.title, n.memo, n.tags.join(' '), subjFull(n.subject), noteLocation(n), PAPERS[n.paper]?.name, ...n.pdfs.map(x => x.name)].join(' ').toLowerCase();
+    if (!hay.includes(t)) return false;
+  }
+  return true;
+}
+function passesFilters(n) {
+  const f = S.f;
+  const g = SUBJECTS[n.subject]?.g;
+  if (f.groups.size) {
+    if (!f.groups.has(g)) return false;
+    const subsInGroup = [...f.subs].filter(c => SUBJECTS[c]?.g === g);
+    if (subsInGroup.length && !subsInGroup.includes(n.subject)) return false;
+  }
+  if (f.yymm.size && !f.yymm.has(n.yymm)) return false;
+  if (f.papers.size && !f.papers.has(n.paper)) return false;
+  if (f.marks.size && ![...f.marks].some(k => k === 'notdone' ? !n.marks?.done : n.marks?.[k])) return false;
+  if (f.photo && !n.photos.length) return false;
+  if (f.pdf && !n.pdfs.length) return false;
+  return true;
+}
+function sortNotes(list) {
+  const by = {
+    created: (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
+    updated: (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
+    old: (a, b) => (a.createdAt || 0) - (b.createdAt || 0),
+    code: (a, b) => a.code.localeCompare(b.code),
+  }[S.sort];
+  return list.sort(by);
+}
+
+/* ---------- 목록 ---------- */
+function card(n) {
+  const G = GROUPS[SUBJECTS[n.subject]?.g] || GROUPS.X;
+  const marks = MARKS.filter(m => n.marks?.[m.key]).map(m => `<span class="${m.color} font-bold" title="${m.label}">${m.sym}</span>`).join('');
+  const thumb = n.photos[0]?.thumb;
+  return `<article data-act="open" data-id="${n.id}" class="group cursor-pointer bg-white rounded-2xl ring-1 ring-stone-200 hover:ring-indigo-300 hover:shadow-md transition p-3.5 flex gap-3 fade-in">
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-1.5">
+        <span class="code font-bold text-[15px] text-indigo-950">${esc(n.code)}</span>
+        <span class="text-sm tracking-tight">${marks}</span>
+      </div>
+      <p class="mt-0.5 font-semibold leading-snug line-clamp-2 ${n.title ? '' : 'text-stone-400'}">${esc(n.title || '(제목 없음)')}</p>
+      ${n.memo ? `<p class="mt-0.5 text-xs text-stone-500 line-clamp-1">${esc(n.memo)}</p>` : ''}
+      <div class="mt-2 flex flex-wrap items-center gap-1 text-[11px]">
+        <span class="px-1.5 py-0.5 rounded-md ring-1 ${G.badge} font-medium">${esc(subjFull(n.subject))}</span>
+        <span class="px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-600">${PAPERS[n.paper]?.icon || ''} ${PAPERS[n.paper]?.short || n.paper}</span>
+        <span class="px-1.5 py-0.5 rounded-md bg-stone-100 text-stone-600 code">${fmtYYMMShort(n.yymm)}</span>
+        ${n.photos.length ? `<span class="text-stone-500">📷${n.photos.length}</span>` : ''}
+        ${n.pdfs.length ? `<span class="text-stone-500">📄${n.pdfs.length}</span>` : ''}
+        ${n.tags.slice(0, 3).map(t => `<span class="text-indigo-700">#${esc(t)}</span>`).join('')}
+      </div>
+    </div>
+    ${thumb ? `<img src="${thumb}" alt="" loading="lazy" class="w-20 h-20 rounded-xl object-cover ring-1 ring-stone-200 shrink-0">` : ''}
+  </article>`;
+}
+function renderList() {
+  const list = $('#list');
+  if (!S.loaded) { list.innerHTML = `<div class="col-span-full py-16 text-center text-stone-500"><span class="spin"></span></div>`; $('#list-title').textContent = ''; return; }
+  const shown = sortNotes(S.notes.filter(n => passesFilters(n) && matchesQuery(n, S.q)));
+  const filtered = activeFilterCount() || S.q.trim();
+  $('#list-title').innerHTML = filtered ? `검색 결과 <span class="text-stone-400 font-normal">${shown.length} / ${S.notes.length}개</span>` : `모든 자료 <span class="text-stone-400 font-normal">${S.notes.length}개</span>`;
+  if (!S.notes.length) {
+    list.innerHTML = `<div class="col-span-full bg-white rounded-2xl ring-1 ring-stone-200 py-14 px-6 text-center">
+      <div class="text-4xl mb-2">📝</div>
+      <p class="font-semibold">아직 등록된 자료가 없어요</p>
+      <p class="text-sm text-stone-500 mt-1">종이 필기 모서리에 코드를 적고 (예: <span class="code">A-${nowYYMM()}-M-01</span>), 여기에 등록해 보세요.</p>
+      <div class="mt-4 flex justify-center gap-2">
+        <button data-act="new" class="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-950 text-white hover:bg-indigo-900">＋ 첫 자료 등록</button>
+        <button data-act="rules" class="px-4 py-2 rounded-lg text-sm font-medium ring-1 ring-stone-300 hover:bg-stone-50">📐 규칙표 보기</button>
+      </div></div>`;
+    return;
+  }
+  if (!shown.length) {
+    list.innerHTML = `<div class="col-span-full py-12 text-center text-stone-500">
+      <p>조건에 맞는 자료가 없어요.</p>
+      <button data-act="reset" class="mt-2 text-sm text-indigo-700 hover:underline">검색어·필터 초기화</button></div>`;
+    return;
+  }
+  list.innerHTML = shown.map(card).join('');
+}
+
+/* ===================== 검색창 ===================== */
+const qInput = $('#q');
+function setQuery(v) { qInput.value = v; S.q = v; $('#q-clear').classList.toggle('hidden', !v); }
+qInput.addEventListener('input', () => { S.q = qInput.value; $('#q-clear').classList.toggle('hidden', !S.q); renderDecoder(); renderList(); renderFilters(); });
+qInput.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const q = S.q.trim(); if (!isCodeLike(q)) return;
+  const p = parseCode(q);
+  if (p.complete) { const f = S.byCode.get(p.code); f ? openDetail(f.id) : openForm({ prefill: p }); }
+  else if (p.paper && p.yymm && p.subject && p.st.num === 'empty') openForm({ prefill: { ...p, num: nextNum(p.paper, p.yymm, p.subject) } });
+});
+$('#q-clear').addEventListener('click', () => { setQuery(''); renderAll(); qInput.focus(); });
+$('#sort').addEventListener('change', e => { S.sort = e.target.value; renderList(); });
+
+/* ===================== 모달 ===================== */
+const modalStack = [];
+const onModalClose = {
+  'm-detail': () => { S.detailId = null; },
+  'm-pdf': () => { $('#pdf-frame').src = 'about:blank'; },
+  'm-confirm': () => confirmResolve?.(false),
+};
+function openModal(id) {
+  const m = $('#' + id);
+  if (modalStack.includes(id)) { modalStack.splice(modalStack.indexOf(id), 1); }
+  modalStack.push(id);
+  m.style.zIndex = 50 + modalStack.length * 2;
+  m.classList.remove('hidden'); m.classList.add('flex');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  const m = $('#' + id); if (!m || m.classList.contains('hidden')) return;
+  m.classList.add('hidden'); m.classList.remove('flex');
+  const i = modalStack.indexOf(id); if (i >= 0) modalStack.splice(i, 1);
+  if (!modalStack.length) document.body.style.overflow = '';
+  onModalClose[id]?.();
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-close]');
+  if (c) { const m = c.closest('.modal'); if (m) closeModal(m.id); }
+  if (!e.target.closest('[data-act="menu"]') && !e.target.closest('#menu')) $('#menu').classList.add('hidden');
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && modalStack.length) { closeModal(modalStack[modalStack.length - 1]); return; }
+  const top = modalStack[modalStack.length - 1];
+  if (top === 'm-photo') { if (e.key === 'ArrowLeft') lbMove(-1); if (e.key === 'ArrowRight') lbMove(1); }
+  if (e.key === '/' && !modalStack.length && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); qInput.focus(); }
+});
+
+// 확인창
+let confirmResolve = null;
+function confirmDialog(msg, ok = '확인') {
+  $('#confirm-msg').textContent = msg; $('#confirm-ok').textContent = ok;
+  openModal('m-confirm');
+  return new Promise(res => { confirmResolve = v => { confirmResolve = null; res(v); }; });
+}
+$('#confirm-ok').addEventListener('click', () => { const r = confirmResolve; confirmResolve = null; closeModal('m-confirm'); r?.(true); });
+
+// 알림 & 진행
+function toast(msg, kind = 'ok') {
+  const el = document.createElement('div');
+  el.className = `fade-in px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white ${kind === 'err' ? 'bg-rose-600' : 'bg-stone-900'}`;
+  el.textContent = msg; $('#toast').appendChild(el);
+  setTimeout(() => el.remove(), kind === 'err' ? 5000 : 2600);
+}
+function busy(msg, pct) {
+  const b = $('#busy');
+  if (msg === false) { b.classList.add('hidden'); return; }
+  b.classList.remove('hidden'); $('#busy-msg').textContent = msg;
+  $('#busy-bar').style.width = (pct ?? 0) + '%';
+  $('#busy-bar').parentElement.classList.toggle('invisible', pct == null);
+}
+
+/* ===================== 전역 동작 ===================== */
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act;
+  switch (act) {
+    case 'home': resetFilters(true); window.scrollTo({ top: 0, behavior: 'smooth' }); break;
+    case 'rules': openModal('m-rules'); break;
+    case 'new': openForm({}); break;
+    case 'menu': $('#menu').classList.toggle('hidden'); break;
+    case 'logout':
+      if (S.demo) { sessionStorage.removeItem('na-demo'); location.href = location.pathname; }
+      else await AUTH?.A.signOut(AUTH.auth);
+      break;
+    case 'demo': startDemo(); break;
+    case 'try': setQuery(a.dataset.code); renderAll(); qInput.focus(); break;
+    case 'quick': resetFilters(false); S.f.marks.add(a.dataset.q); renderFilters(); renderList(); $('#filters').classList.remove('hidden'); break;
+    case 'reset': resetFilters(true); break;
+    case 'open': openDetail(a.dataset.id); break;
+    case 'register': openForm({ prefill: parseCode(S.q) }); break;
+    case 'register-next': { const p = parseCode(S.q); openForm({ prefill: { ...p, num: nextNum(p.paper, p.yymm, p.subject) } }); break; }
+    case 'd-edit': openForm({ note: S.byId.get(S.detailId) }); break;
+    case 'd-delete': deleteNote(S.byId.get(S.detailId)); break;
+    case 'd-continue': continueNote(S.byId.get(S.detailId)); break;
+    case 'd-mark': toggleMark(S.byId.get(S.detailId), a.dataset.k); break;
+    case 'd-tag': closeModal('m-detail'); setQuery('#' + a.dataset.tag); renderAll(); break;
+    case 'd-photo': openLightbox(S.byId.get(S.detailId), +a.dataset.i); break;
+    case 'd-pdf': openPdf(S.byId.get(S.detailId), a.dataset.pid); break;
+    case 'd-pdf-dl': downloadPdf(S.byId.get(S.detailId), a.dataset.pid); break;
+    case 'lb-prev': lbMove(-1); break;
+    case 'lb-next': lbMove(1); break;
+    case 'pdf-download': if (PDFV.url) triggerDownload(PDFV.url, PDFV.name); break;
+    case 'pdf-newtab': if (PDFV.url) window.open(PDFV.url, '_blank'); break;
+  }
+});
+
+/* ===================== 규칙표 ===================== */
+function renderRules() {
+  const subjRows = Object.entries(GROUPS).map(([g, G]) => {
+    const subs = Object.entries(SUBJECTS).filter(([c, s]) => s.g === g && c !== g);
+    return `<tr class="border-t border-stone-100">
+      <td class="py-2 pr-3"><span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full ${G.dot}"></span>${G.name}</span></td>
+      <td class="py-2 pr-3 code font-bold">${g}</td>
+      <td class="py-2">${subs.length ? subs.map(([c, s]) => `${s.name} <b class="code">${c}</b>`).join(' · ') : '<span class="text-stone-400">—</span>'}</td></tr>`;
+  }).join('');
+  $('#rules-body').innerHTML = `
+    <div class="rounded-2xl bg-indigo-950 text-white p-4">
+      <p class="text-xs text-indigo-200 mb-1">기본 공식</p>
+      <p class="code text-lg sm:text-xl font-bold">[종이]-[연월 YYMM]-[과목]-[번호]</p>
+      <p class="mt-2 text-sm text-indigo-100">예: <b class="code text-white">A-2612-M-01</b> = A4 용지 · 2026년 12월 · 수학 · 1번</p>
+    </div>
+    <section>
+      <h3 class="font-bold mb-2">① 종이 사이즈</h3>
+      <table class="w-full text-left"><thead class="text-xs text-stone-500"><tr><th class="pb-1">코드</th><th class="pb-1">종이</th><th class="pb-1">기본 보관 위치</th></tr></thead><tbody>
+      ${Object.entries(PAPERS).map(([p, P]) => `<tr class="border-t border-stone-100"><td class="py-2 code font-bold">${p}</td><td class="py-2">${P.icon} ${P.name}</td><td class="py-2 text-stone-600">${P.place}</td></tr>`).join('')}
+      </tbody></table>
+    </section>
+    <section>
+      <h3 class="font-bold mb-2">② 연월 (YYMM)</h3>
+      <p class="text-stone-600">필기한 해의 뒤 두 자리 + 월 두 자리. <b class="code">2612</b> = 2026년 12월, <b class="code">2703</b> = 2027년 3월</p>
+    </section>
+    <section>
+      <h3 class="font-bold mb-2">③ 과목 코드 (심플 버전)</h3>
+      <table class="w-full text-left"><thead class="text-xs text-stone-500"><tr><th class="pb-1">과목</th><th class="pb-1">코드</th><th class="pb-1">세부 코드</th></tr></thead><tbody>${subjRows}</tbody></table>
+    </section>
+    <section>
+      <h3 class="font-bold mb-2">④ 번호 · 상태 기호 · 연결</h3>
+      <ul class="space-y-1.5 text-stone-700">
+        <li>번호는 같은 종이·연월·과목 안에서 <b>01, 02, 03 …</b> 순서로 붙여요. (등록할 때 다음 번호를 자동 추천)</li>
+        ${MARKS.map(m => `<li><b class="${m.color} text-base">${m.sym}</b> ${m.label}</li>`).join('')}
+        <li>이어지는 필기는 번호 뒤에 <b class="code">a, b</b> … → <span class="code">A-2612-M-01</span> → <span class="code">A-2612-M-01a</span> → <span class="code">A-2612-M-01b</span></li>
+      </ul>
+    </section>
+    <section>
+      <h3 class="font-bold mb-2">예시 해독</h3>
+      <div class="grid sm:grid-cols-2 gap-2">
+        ${[['B-2611-EV-03', 'B5 공책 · 2026년 11월 · 영어 단어·숙어 · 3번'], ['S-2612-SP-02a', '메모지 · 2026년 12월 · 물리 · 2번에 이어지는 a'], ['A-2612-MX-05 ★', 'A4 · 2026년 12월 · 수학 오답 정리 · 5번 · 중요'], ['C-2610-HK-07 ✓', '인덱스 카드 · 2026년 10월 · 역사 · 7번 · 복습완료']]
+          .map(([c, d]) => `<button data-act="try" data-code="${c}" data-close class="text-left rounded-xl ring-1 ring-stone-200 hover:ring-indigo-300 p-3"><p class="code font-bold text-indigo-950">${c}</p><p class="text-xs text-stone-500 mt-0.5">${d}</p></button>`).join('')}
+      </div>
+      <p class="text-xs text-stone-400 mt-2">검색창에 코드를 입력하면 자동으로 해독돼요. 대시(-) 없이 <span class="code">A2612M01</span>처럼 적어도 알아들어요.</p>
+    </section>`;
+}
+
+/* ===================== 사진 압축 ===================== */
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('이 사진 형식은 열 수 없어요. JPG나 PNG로 바꿔 주세요.')); };
+    img.src = url;
+  });
+}
+function drawScaled(img, maxSide, quality) {
+  const w0 = img.naturalWidth, h0 = img.naturalHeight;
+  const s = Math.min(1, maxSide / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * s)), h = Math.max(1, Math.round(h0 * s));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, 0, 0, w, h);
+  return { data: c.toDataURL('image/jpeg', quality), w, h };
+}
+async function compressPhoto(file) {
+  const img = await loadImage(file);
+  let side = 2000, q = 0.85, out;
+  for (let i = 0; i < 14; i++) {
+    out = drawScaled(img, side, q);
+    if (out.data.length <= PHOTO_MAX_CHARS) break;
+    if (q > 0.55) q -= 0.1; else side = Math.round(side * 0.8);
+  }
+  let thumb = drawScaled(img, 360, 0.72).data;
+  if (thumb.length > 45000) thumb = drawScaled(img, 260, 0.6).data;
+  return { data: out.data, thumb, w: out.w, h: out.h };
+}
+
+/* ===================== PDF 조각 ===================== */
+function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function b64ToBytes(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function splitChunks(buf) { const u = new Uint8Array(buf); const out = []; for (let i = 0; i < u.length; i += PDF_CHUNK_BYTES) out.push(bytesToB64(u.subarray(i, i + PDF_CHUNK_BYTES))); return out.length ? out : ['']; }
+
+/* ===================== 등록 / 수정 폼 ===================== */
+const F = { id: null, orig: null, paper: 'A', yymm: '', subject: 'M', num: '', numTouched: false, suffix: '', marks: {}, photos: [], pdfs: [] };
+
+(function setupForm() {
+  $('#f-papers').innerHTML = Object.entries(PAPERS).map(([p, P]) =>
+    `<button type="button" class="seg" data-paper="${p}"><span class="code font-bold text-lg leading-none">${p}</span><span class="text-[11px] text-stone-500 mt-1">${P.icon} ${P.short}</span></button>`).join('');
+  $('#f-subject').innerHTML = Object.entries(GROUPS).map(([g, G]) =>
+    `<optgroup label="${G.name}">${Object.entries(SUBJECTS).filter(([, s]) => s.g === g).map(([c, s]) => `<option value="${c}">${c} · ${c === g ? s.name : s.name}</option>`).join('')}</optgroup>`).join('');
+  $('#f-marks').innerHTML = MARKS.map(m => `<button type="button" class="chip mark-btn ${m.cls}" data-mark="${m.key}" aria-pressed="false"><b>${m.sym}</b> ${m.label}</button>`).join('');
+
+  $('#f-papers').addEventListener('click', e => { const b = e.target.closest('[data-paper]'); if (!b) return; F.paper = b.dataset.paper; updateForm(); });
+  $('#f-marks').addEventListener('click', e => { const b = e.target.closest('[data-mark]'); if (!b) return; F.marks[b.dataset.mark] = !F.marks[b.dataset.mark]; updateForm(); });
+  $('#f-yymm').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); F.yymm = e.target.value; updateForm(); });
+  $('#f-subject').addEventListener('change', e => { F.subject = e.target.value; updateForm(); });
+  $('#f-num').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 3); F.num = e.target.value; F.numTouched = !!F.num; updateForm(); });
+  $('#f-suffix').addEventListener('change', e => { F.suffix = e.target.value; updateForm(); });
+  $('#f-photo-input').addEventListener('change', e => { addPhotos([...e.target.files]); e.target.value = ''; });
+  $('#f-pdf-input').addEventListener('change', e => { addPdfs([...e.target.files]); e.target.value = ''; });
+  $('#f-photos').addEventListener('click', e => {
+    const r = e.target.closest('[data-rm-photo]'); if (r) { F.photos = F.photos.filter(p => p.id !== r.dataset.rmPhoto); renderFormFiles(); return; }
+    if (e.target.closest('[data-add-photo]')) $('#f-photo-input').click();
+  });
+  $('#f-pdfs').addEventListener('click', e => {
+    const r = e.target.closest('[data-rm-pdf]'); if (r) { F.pdfs = F.pdfs.filter(p => p.id !== r.dataset.rmPdf); renderFormFiles(); return; }
+    if (e.target.closest('[data-add-pdf]')) $('#f-pdf-input').click();
+  });
+  $('#f-save').addEventListener('click', saveForm);
+})();
+
+function openForm({ note, prefill }) {
+  const src = note || {};
+  Object.assign(F, {
+    id: note?.id || null, orig: note || null,
+    paper: src.paper || prefill?.paper || 'A',
+    yymm: src.yymm || prefill?.yymm || nowYYMM(),
+    subject: src.subject || prefill?.subject || 'M',
+    num: src.num || prefill?.num || '',
+    suffix: src.suffix ?? prefill?.suffix ?? '',
+    marks: { ...(src.marks || prefill?.marks || {}) },
+    photos: (src.photos || []).map(p => ({ ...p, isNew: false })),
+    pdfs: (src.pdfs || []).map(p => ({ ...p, isNew: false })),
+  });
+  F.numTouched = !!F.num;
+  $('#f-heading').textContent = note ? '자료 수정' : '새 자료 등록';
+  $('#f-yymm').value = F.yymm;
+  $('#f-subject').value = F.subject;
+  $('#f-num').value = F.numTouched ? F.num : '';
+  $('#f-suffix').value = F.suffix;
+  $('#f-title').value = src.title || '';
+  $('#f-location').value = src.location || '';
+  $('#f-tags').value = (src.tags || []).join(', ');
+  $('#f-memo').value = src.memo || '';
+  $('#f-error').textContent = '';
+  updateForm(); renderFormFiles();
+  openModal('m-form');
+  setTimeout(() => (note || prefill?.complete ? $('#f-title') : $('#f-yymm')).focus({ preventScroll: true }), 60);
+}
+
+function formCode() {
+  const num = F.numTouched ? F.num : nextNum(F.paper, F.yymm, F.subject, F.id);
+  return { num, code: validYYMM(F.yymm) && +num >= 1 ? makeCode(F.paper, F.yymm, F.subject, num, F.suffix) : null };
+}
+function updateForm() {
+  $$('#f-papers [data-paper]').forEach(b => b.setAttribute('aria-pressed', b.dataset.paper === F.paper));
+  $$('#f-marks [data-mark]').forEach(b => b.setAttribute('aria-pressed', !!F.marks[b.dataset.mark]));
+  const { num, code } = formCode();
+  const sug = nextNum(F.paper, F.yymm, F.subject, F.id);
+  $('#f-num').placeholder = sug;
+  $('#f-num-hint').textContent = F.numTouched ? (F.num && F.num !== sug && !F.suffix ? `다음 빈 번호: ${sug}` : '') : `자동: ${sug}`;
+  $('#f-yymm-hint').textContent = validYYMM(F.yymm) ? fmtYYMM(F.yymm) : (F.yymm.length === 4 ? '월은 01~12' : '예: 2612');
+  $('#f-yymm-hint').className = `text-[11px] ${!validYYMM(F.yymm) && F.yymm.length === 4 ? 'text-rose-600' : 'text-stone-500'}`;
+  $('#f-location').placeholder = autoLocation(F.paper, F.yymm, F.subject) || '예: 수학 파일 2번 칸';
+  const st = $('#f-code-status');
+  let ok = false;
+  if (!code) { $('#f-code').textContent = `${F.paper}-${F.yymm || 'YYMM'}-${F.subject}-${num ? pad2(+num) : '??'}${F.suffix}`; st.innerHTML = `<span class="text-amber-300">연월·번호를 확인해 주세요</span>`; }
+  else {
+    $('#f-code').innerHTML = `${code}<span class="text-amber-300 ml-1 text-xl">${marksText(F.marks)}</span>`;
+    const dup = S.byCode.get(code);
+    if (dup && dup.id !== F.id) st.innerHTML = `<span class="text-rose-300 font-semibold">이미 있는 코드예요</span><br><span class="text-indigo-200">${esc(dup.title || '')}</span>`;
+    else {
+      ok = true;
+      const base = F.suffix ? S.byCode.get(makeCode(F.paper, F.yymm, F.subject, num)) : null;
+      st.innerHTML = `<span class="text-emerald-300 font-semibold">사용할 수 있어요</span>${F.suffix ? `<br><span class="text-indigo-200">${base ? `${esc(base.code)}에 이어짐` : '앞 번호 자료가 아직 없어요'}</span>` : ''}`;
+    }
+  }
+  $('#f-save').disabled = !ok || F.photos.some(p => p.pending);
+}
+
+function renderFormFiles() {
+  $('#f-photo-count').textContent = `(${F.photos.length}/${MAX_PHOTOS})`;
+  $('#f-pdf-count').textContent = `(${F.pdfs.length}/${MAX_PDFS})`;
+  $('#f-photos').innerHTML = F.photos.map(p => `<div class="relative aspect-square rounded-xl overflow-hidden ring-1 ring-stone-200 bg-stone-100">
+      ${p.pending ? `<div class="absolute inset-0 grid place-items-center text-stone-500 text-xs"><span class="spin"></span></div>` : `<img src="${p.thumb}" class="w-full h-full object-cover" alt="">`}
+      ${!p.pending ? `<button type="button" data-rm-photo="${p.id}" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white text-xs hover:bg-black/80" aria-label="사진 빼기">✕</button>` : ''}
+      ${p.isNew && !p.pending ? `<span class="absolute bottom-1 left-1 text-[10px] px-1.5 rounded bg-indigo-600 text-white">새 사진</span>` : ''}
+    </div>`).join('')
+    + (F.photos.length < MAX_PHOTOS ? `<button type="button" data-add-photo class="aspect-square rounded-xl border-2 border-dashed border-stone-300 text-stone-500 hover:border-indigo-400 hover:text-indigo-700 flex flex-col items-center justify-center text-xs gap-1"><span class="text-2xl">📷</span>사진 추가</button>` : '');
+  $('#f-pdfs').innerHTML = F.pdfs.map(p => `<div class="flex items-center gap-2 rounded-xl ring-1 ring-stone-200 px-3 py-2">
+      <span class="text-xl">📄</span>
+      <div class="min-w-0 flex-1"><p class="text-sm font-medium truncate">${esc(p.name)}</p><p class="text-[11px] text-stone-500">${fmtBytes(p.size)}${p.isNew ? ' · 저장할 때 올려요' : ''}</p></div>
+      <button type="button" data-rm-pdf="${p.id}" class="w-7 h-7 rounded-full hover:bg-stone-100 text-stone-500" aria-label="PDF 빼기">✕</button>
+    </div>`).join('')
+    + (F.pdfs.length < MAX_PDFS ? `<button type="button" data-add-pdf class="w-full rounded-xl border-2 border-dashed border-stone-300 text-stone-500 hover:border-indigo-400 hover:text-indigo-700 py-3 text-sm">＋ PDF 추가</button>` : '');
+  updateForm();
+}
+
+async function addPhotos(files) {
+  const imgs = files.filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(f.name));
+  const room = MAX_PHOTOS - F.photos.length;
+  if (imgs.length > room) toast(`사진은 최대 ${MAX_PHOTOS}장이에요. ${room}장만 추가할게요.`, 'err');
+  const items = imgs.slice(0, Math.max(0, room)).map(file => ({ id: rid(), pending: true, isNew: true, file }));
+  F.photos.push(...items); renderFormFiles();
+  for (const it of items) {
+    try { Object.assign(it, await compressPhoto(it.file), { pending: false }); delete it.file; }
+    catch (err) { F.photos = F.photos.filter(p => p !== it); toast(err.message || '사진을 줄이지 못했어요.', 'err'); }
+    renderFormFiles();
+  }
+}
+function addPdfs(files) {
+  for (const f of files) {
+    if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) { toast(`${f.name}: PDF 파일만 올릴 수 있어요.`, 'err'); continue; }
+    if (f.size > MAX_PDF_BYTES) { toast(`${f.name}: 5MB 이하만 올릴 수 있어요 (${fmtBytes(f.size)}).`, 'err'); continue; }
+    if (F.pdfs.length >= MAX_PDFS) { toast(`PDF는 최대 ${MAX_PDFS}개예요.`, 'err'); break; }
+    F.pdfs.push({ id: rid(), name: f.name, size: f.size, file: f, isNew: true });
+  }
+  renderFormFiles();
+}
+
+function parseTags(s) { return [...new Set(s.split(/[,\s#]+/).map(t => t.trim()).filter(Boolean))].slice(0, 20); }
+
+async function saveForm() {
+  const { num, code } = formCode();
+  const err = m => { $('#f-error').textContent = m; };
+  if (!code) return err('연월과 번호를 확인해 주세요.');
+  const dup = S.byCode.get(code); if (dup && dup.id !== F.id) return err('이미 있는 코드예요.');
+  if (F.photos.some(p => p.pending)) return err('사진을 줄이는 중이에요. 잠시만요.');
+  err('');
+  const b = S.backend;
+  const isNew = !F.id;
+  const id = F.id || b.newId();
+  const now = Date.now();
+  const data = {
+    code, base: makeCode(F.paper, F.yymm, F.subject, num),
+    paper: F.paper, yymm: F.yymm, subject: F.subject, num: pad2(+num), suffix: F.suffix,
+    title: $('#f-title').value.trim(), memo: $('#f-memo').value.trim(),
+    tags: parseTags($('#f-tags').value), location: $('#f-location').value.trim(),
+    marks: { star: !!F.marks.star, unknown: !!F.marks.unknown, done: !!F.marks.done },
+    photos: F.photos.map(p => ({ id: p.id, thumb: p.thumb, w: p.w || 0, h: p.h || 0 })),
+    pdfs: F.pdfs.map(p => ({ id: p.id, name: p.name, size: p.size, chunks: p.isNew ? Math.max(1, Math.ceil(p.size / PDF_CHUNK_BYTES)) : p.chunks })),
+    createdAt: F.orig?.createdAt || now, updatedAt: now,
+  };
+  if (JSON.stringify(data).length > NOTE_MAX_CHARS) return err('메모가 너무 길어요. 조금 줄여 주세요.');
+
+  const newPhotos = F.photos.filter(p => p.isNew);
+  const newPdfs = F.pdfs.filter(p => p.isNew);
+  const uploaded = { photos: [], pdfs: [] };
+  const totalSteps = newPhotos.length + newPdfs.reduce((a, p) => a + Math.max(1, Math.ceil(p.size / PDF_CHUNK_BYTES)), 0) + 1;
+  let step = 0;
+  const pct = () => Math.round(step / totalSteps * 100);
+  try {
+    busy('저장하는 중…', 0);
+    for (const [i, p] of newPhotos.entries()) {
+      busy(`사진 올리는 중 (${i + 1}/${newPhotos.length})`, pct());
+      await b.putPhoto(id, p.id, p.data); uploaded.photos.push(p.id); step++;
+    }
+    for (const [i, p] of newPdfs.entries()) {
+      busy(`PDF 준비 중 (${i + 1}/${newPdfs.length})`, pct());
+      const chunks = splitChunks(await p.file.arrayBuffer());
+      data.pdfs.find(x => x.id === p.id).chunks = chunks.length;
+      await b.putPdf(id, p.id, chunks, (k, n) => { step++; busy(`PDF 올리는 중 (${i + 1}/${newPdfs.length}) · 조각 ${k}/${n}`, pct()); });
+      uploaded.pdfs.push({ id: p.id, chunks: chunks.length });
+    }
+    busy('자료 저장 중…', pct());
+    await b.putNote(id, data);
+    step++; busy('마무리 중…', 100);
+    // 빠진 사진·PDF 정리
+    if (F.orig) {
+      const keepPh = new Set(F.photos.map(p => p.id)), keepPdf = new Set(F.pdfs.map(p => p.id));
+      await Promise.allSettled([
+        ...F.orig.photos.filter(p => !keepPh.has(p.id)).map(p => b.delPhoto(id, p.id)),
+        ...F.orig.pdfs.filter(p => !keepPdf.has(p.id)).map(p => b.delPdf(id, p.id, p.chunks)),
+      ]);
+    }
+    busy(false);
+    closeModal('m-form');
+    toast(isNew ? `${code} 등록했어요.` : `${code} 수정했어요.`);
+    if (isNew) { setQuery(''); renderAll(); }
+  } catch (e) {
+    console.error(e);
+    busy(false);
+    // 자료 문서가 저장되기 전에 실패했으면 올린 조각을 정리해요
+    Promise.allSettled([...uploaded.photos.map(p => b.delPhoto(id, p)), ...uploaded.pdfs.map(p => b.delPdf(id, p.id, p.chunks))]);
+    err(`저장하지 못했어요: ${e.code || e.message}`);
+    toast('저장하지 못했어요. 인터넷 연결을 확인해 주세요.', 'err');
+  }
+}
+
+/* ===================== 상세 보기 ===================== */
+const photoCache = new Map();
+function openDetail(id) {
+  if (!S.byId.has(id)) return;
+  S.detailId = id; renderDetail(); openModal('m-detail');
+  $('#detail-body').scrollTop = 0;
+}
+function renderDetail() {
+  const n = S.byId.get(S.detailId); if (!n) return;
+  const G = GROUPS[SUBJECTS[n.subject]?.g] || GROUPS.X;
+  const linked = S.notes.filter(x => x.base === n.base).sort((a, b) => a.code.localeCompare(b.code));
+  const info = (label, value) => `<div class="rounded-xl bg-stone-50 px-3 py-2 min-w-0"><p class="text-[11px] text-stone-500">${label}</p><p class="text-sm font-semibold truncate">${value}</p></div>`;
+  $('#detail-body').innerHTML = `
+    <div class="flex items-start gap-3">
+      <div class="min-w-0">
+        <p class="code text-2xl sm:text-3xl font-bold text-indigo-950 tracking-wide">${esc(n.code)} <span class="text-amber-500">${marksText(n.marks)}</span></p>
+        <h3 class="text-lg font-semibold mt-1 ${n.title ? '' : 'text-stone-400'}">${esc(n.title || '(제목 없음)')}</h3>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-3">
+      ${MARKS.map(m => `<button data-act="d-mark" data-k="${m.key}" class="chip mark-btn ${m.cls}" aria-pressed="${!!n.marks?.[m.key]}"><b>${m.sym}</b> ${m.label}</button>`).join('')}
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+      ${info('종이', `${PAPERS[n.paper]?.icon} ${PAPERS[n.paper]?.name}`)}
+      ${info('연월', fmtYYMM(n.yymm))}
+      ${info('과목', `<span class="inline-block px-1.5 rounded ring-1 ${G.badge}">${esc(subjFull(n.subject))}</span>`)}
+      ${info('번호', `${+n.num}번${n.suffix ? ` · 이어짐 ${n.suffix}` : ''}`)}
+    </div>
+    <div class="mt-2 rounded-xl bg-indigo-50 ring-1 ring-indigo-100 px-3 py-2 flex items-center gap-2 text-sm">
+      <span>📍</span><span class="text-[11px] font-medium text-indigo-700 shrink-0">보관 위치</span><span class="font-semibold text-indigo-950 min-w-0 break-keep">${esc(noteLocation(n))}</span>
+    </div>
+    ${n.tags.length ? `<div class="flex flex-wrap gap-1.5 mt-3">${n.tags.map(t => `<button data-act="d-tag" data-tag="${esc(t)}" class="text-xs px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 hover:bg-indigo-100">#${esc(t)}</button>`).join('')}</div>` : ''}
+    ${n.memo ? `<div class="mt-4"><p class="text-xs font-semibold text-stone-500 mb-1">메모</p><div class="text-sm leading-relaxed whitespace-pre-wrap break-words bg-[#fffdf5] ring-1 ring-amber-100 rounded-xl px-3.5 py-3">${esc(n.memo)}</div></div>` : ''}
+    ${n.photos.length ? `<div class="mt-4"><p class="text-xs font-semibold text-stone-500 mb-1">필기 사진 <span class="font-normal">· 눌러서 크게 보기</span></p>
+      <div class="grid grid-cols-2 gap-2">${n.photos.map((p, i) => `<button data-act="d-photo" data-i="${i}" class="relative rounded-xl overflow-hidden ring-1 ring-stone-200 bg-stone-100 aspect-[4/3] hover:ring-indigo-400">
+        <img data-photo-id="${p.id}" src="${photoCache.get(n.id + '/' + p.id) || p.thumb}" class="w-full h-full object-cover" alt="필기 사진 ${i + 1}"></button>`).join('')}</div></div>` : ''}
+    ${n.pdfs.length ? `<div class="mt-4"><p class="text-xs font-semibold text-stone-500 mb-1">PDF</p><div class="space-y-2">
+      ${n.pdfs.map(p => `<div class="flex items-center gap-2 rounded-xl ring-1 ring-stone-200 px-3 py-2">
+        <span class="text-xl">📄</span><div class="min-w-0 flex-1"><p class="text-sm font-medium truncate">${esc(p.name)}</p><p class="text-[11px] text-stone-500">${fmtBytes(p.size)}</p></div>
+        <button data-act="d-pdf" data-pid="${p.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium ring-1 ring-stone-300 hover:bg-stone-50">미리보기</button>
+        <button data-act="d-pdf-dl" data-pid="${p.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-950 text-white hover:bg-indigo-900">⬇</button>
+      </div>`).join('')}</div></div>` : ''}
+    ${linked.length > 1 ? `<div class="mt-4"><p class="text-xs font-semibold text-stone-500 mb-1">🔗 이어지는 필기</p><div class="flex flex-wrap gap-1.5">
+      ${linked.map(x => x.id === n.id ? `<span class="code text-xs px-2 py-1 rounded-lg bg-indigo-950 text-white">${esc(x.code)}</span>` : `<button data-act="open" data-id="${x.id}" class="code text-xs px-2 py-1 rounded-lg ring-1 ring-stone-300 hover:ring-indigo-400">${esc(x.code)} <span class="font-sans text-stone-500">${esc((x.title || '').slice(0, 14))}</span></button>`).join('')}</div></div>` : ''}
+    <p class="mt-5 text-[11px] text-stone-400">등록 ${fmtDate(n.createdAt)}${n.updatedAt && n.updatedAt !== n.createdAt ? ` · 수정 ${fmtDate(n.updatedAt)}` : ''}</p>`;
+  // 원본 사진 불러오기
+  n.photos.forEach(async p => {
+    const key = n.id + '/' + p.id; if (photoCache.has(key)) return;
+    try { const d = await S.backend.getPhoto(n.id, p.id); if (d) { photoCache.set(key, d); const img = $(`#detail-body img[data-photo-id="${p.id}"]`); if (img) img.src = d; } } catch (e) { console.warn(e); }
+  });
+}
+
+async function toggleMark(n, k) {
+  if (!n) return;
+  const marks = { ...n.marks, [k]: !n.marks?.[k] };
+  n.marks = marks; renderDetail(); renderStats(); renderList();
+  try { await S.backend.patchNote(n.id, { marks, updatedAt: Date.now() }); }
+  catch (e) { toast('상태를 바꾸지 못했어요.', 'err'); }
+}
+
+function continueNote(n) {
+  if (!n) return;
+  const used = new Set(S.notes.filter(x => x.base === n.base).map(x => x.suffix));
+  const next = 'abcdef'.split('').find(c => !used.has(c));
+  if (!next) return toast('이어지는 필기는 f까지만 만들 수 있어요.', 'err');
+  closeModal('m-detail');
+  openForm({ prefill: { paper: n.paper, yymm: n.yymm, subject: n.subject, num: n.num, suffix: next, complete: true } });
+  $('#f-tags').value = n.tags.join(', ');
+  $('#f-location').value = n.location || '';
+}
+
+async function deleteNote(n) {
+  if (!n) return;
+  const extra = [n.photos.length && `사진 ${n.photos.length}장`, n.pdfs.length && `PDF ${n.pdfs.length}개`].filter(Boolean).join(', ');
+  if (!await confirmDialog(`${n.code} 「${n.title || '제목 없음'}」을(를) 삭제할까요?${extra ? `\n함께 저장된 ${extra}도 지워져요.` : ''}\n되돌릴 수 없어요.`, '삭제')) return;
+  busy('삭제하는 중…');
+  try { await S.backend.removeNote(n); closeModal('m-detail'); toast(`${n.code} 삭제했어요.`); }
+  catch (e) { console.error(e); toast('삭제하지 못했어요.', 'err'); }
+  busy(false);
+}
+
+/* ===================== 사진 확대 ===================== */
+const LB = { note: null, i: 0 };
+function openLightbox(n, i) { LB.note = n; LB.i = i; openModal('m-photo'); showLb(); }
+function lbMove(d) { if (!LB.note) return; const len = LB.note.photos.length; LB.i = (LB.i + d + len) % len; showLb(); }
+async function showLb() {
+  const n = LB.note, p = n.photos[LB.i], key = n.id + '/' + p.id;
+  const img = $('#lb-img'); img.classList.remove('zoomed');
+  $('#lb-count').textContent = `${n.code} · ${LB.i + 1} / ${n.photos.length}`;
+  $$('[data-act="lb-prev"],[data-act="lb-next"]').forEach(b => b.classList.toggle('hidden', n.photos.length < 2));
+  img.src = photoCache.get(key) || p.thumb;
+  $('#lb-download').href = img.src; $('#lb-download').download = `${n.code}_${LB.i + 1}.jpg`;
+  if (!photoCache.has(key)) {
+    $('#lb-loading').classList.remove('hidden');
+    try { const d = await S.backend.getPhoto(n.id, p.id); if (d) { photoCache.set(key, d); if (LB.note === n && n.photos[LB.i] === p) { img.src = d; $('#lb-download').href = d; } } }
+    catch (e) { console.warn(e); }
+    $('#lb-loading').classList.add('hidden');
+  }
+}
+$('#lb-img').addEventListener('click', () => {
+  const img = $('#lb-img'); const stage = $('#lb-stage');
+  img.classList.toggle('zoomed');
+  stage.classList.toggle('place-items-center', !img.classList.contains('zoomed'));
+  stage.classList.toggle('grid', !img.classList.contains('zoomed'));
+});
+// 손가락으로 넘기기
+(() => { let x0 = null; const st = $('#lb-stage');
+  st.addEventListener('touchstart', e => { x0 = $('#lb-img').classList.contains('zoomed') || e.touches.length > 1 ? null : e.touches[0].clientX; }, { passive: true });
+  st.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) lbMove(dx < 0 ? 1 : -1); x0 = null; });
+})();
+
+/* ===================== PDF 미리보기 / 다운로드 ===================== */
+const pdfCache = new Map();
+const PDFV = { url: null, name: '' };
+async function getPdfUrl(n, pdf, onProgress) {
+  const key = n.id + '/' + pdf.id;
+  if (pdfCache.has(key)) return pdfCache.get(key);
+  const chunks = await S.backend.getPdf(n.id, pdf.id, pdf.chunks, onProgress);
+  const url = URL.createObjectURL(new Blob(chunks.map(b64ToBytes), { type: 'application/pdf' }));
+  pdfCache.set(key, url); return url;
+}
+async function openPdf(n, pid) {
+  const pdf = n?.pdfs.find(p => p.id === pid); if (!pdf) return;
+  PDFV.url = null; PDFV.name = pdf.name;
+  $('#pdf-title').textContent = pdf.name;
+  const ld = $('#pdf-loading'); ld.classList.remove('hidden'); ld.innerHTML = `<div class="text-center"><span class="spin"></span><p class="mt-2">PDF 불러오는 중…</p></div>`;
+  $('#pdf-frame').src = 'about:blank';
+  openModal('m-pdf');
+  try {
+    const url = await getPdfUrl(n, pdf, (k, t) => { ld.querySelector('p') && (ld.querySelector('p').textContent = `PDF 불러오는 중… ${k}/${t}`); });
+    PDFV.url = url;
+    $('#pdf-frame').src = url;
+    ld.classList.add('hidden');
+  } catch (e) {
+    console.error(e);
+    ld.innerHTML = `<p class="text-rose-600">PDF를 불러오지 못했어요. (${esc(e.code || e.message)})</p>`;
+  }
+}
+function triggerDownload(url, name) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+async function downloadPdf(n, pid) {
+  const pdf = n?.pdfs.find(p => p.id === pid); if (!pdf) return;
+  busy('PDF 내려받는 중…', 0);
+  try { const url = await getPdfUrl(n, pdf, (k, t) => busy(`PDF 내려받는 중… ${k}/${t}`, Math.round(k / t * 100))); triggerDownload(url, pdf.name); }
+  catch (e) { console.error(e); toast('PDF를 내려받지 못했어요.', 'err'); }
+  busy(false);
+}
+
+/* ===================== 시작 ===================== */
+renderRules();
+boot();
+</script>
+</body>
+</html>
